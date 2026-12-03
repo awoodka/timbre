@@ -239,6 +239,14 @@ def test_keep_sections_keeps_reception_named_with_release_or_awards_and_drops_wr
     assert labels == ["Wikipedia: Release and reception", "Wikipedia: Critical reception and awards"]
 
 
+def test_keep_sections_keeps_reviews_split_by_release_under_reception_and_nothing_else_named_release():
+    extract = "\n\n".join(f"{'=' * level} {h} {'=' * level}\n{_paragraph(h)}" for level, h in (
+        (2, "Marketing and release"), (2, "Reception"), (3, "Original release"), (3, "Later releases"),
+        (3, "Release and box office"), (3, "Awards")))
+    labels = [t.label for t in _keep_sections(f"Lead.\n\n{extract}", WIKI + "Dark_Souls_(video_game)")]
+    assert labels == ["Wikipedia: Reception", "Wikipedia: Original release", "Wikipedia: Later releases"]
+
+
 def test_keep_sections_links_each_section_and_stays_within_the_cap():
     huge = f"Lead.\n\n== Themes ==\n{_paragraph('themes', 400)}\n\n== Reception ==\n{_paragraph('reception', 400)}"
     texts = _keep_sections(huge, WIKI + "The_Road")

@@ -27,6 +27,7 @@ _PRIORITY = (
     re.compile(r"legacy|influence|impact|cultural|retrospect", re.I),
 )
 _RECEPTION = _PRIORITY[1]
+_RELEASE = re.compile(r"release", re.I)
 _DROP = re.compile(
     r"accolade|award|nominat|box office|sales|commercial|release|home media|merchandis|"
     r"soundtrack|music|cast|production|development|plot|synopsis|summary|character|"
@@ -168,7 +169,9 @@ def _keep_sections(extract: str, page_url: str) -> tuple[HumanText, ...]:
     A section is kept when its heading names criticism, themes, style or legacy and
     nothing in _DROP, or when it names criticism at all ('Release and reception'). A
     heading that names neither (a country, a year) inherits its parent's verdict, so
-    'Reception > Japan' is kept and 'Box office > Japan' is not.
+    'Reception > Japan' is kept and 'Box office > Japan' is not. Under reception, a
+    heading that names a release ('Original release', 'Windows release') is the
+    reviews of that release, so it inherits too.
     """
     sections, verdicts = [], {}
     parts = _HEADING.split(extract)
@@ -178,6 +181,8 @@ def _keep_sections(extract: str, page_url: str) -> tuple[HumanText, ...]:
             del verdicts[deeper]
         own = _priority(heading)
         parent = verdicts[max(verdicts)] if verdicts else None
+        if own is None and parent is not None and _PRIORITY[parent] is _RECEPTION:
+            own = _priority(_RELEASE.sub("", heading))
         verdict = parent if own == -1 else own
         verdicts[level] = verdict
         if verdict is not None:
