@@ -10,7 +10,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from app.services.sources import MEDIA, Work, anime_manga, wikipedia
+from app.config import settings
+from app.services.sources import MEDIA, Work, anime_manga, film, wikipedia
 from app.services.sources._common import WIKIPEDIA_CHARS, HumanText, Throttle, clean_markup, clip
 from app.services.sources.wikipedia import Candidate, _keep_sections, _pick_article
 
@@ -277,3 +278,33 @@ def test_anilist_returns_nothing_when_no_candidate_matches(serve):
     serve(handler)
     found = asyncio.run(anime_manga.fetch_anime(Work("anime", "Cowboy Bebop", "Sunrise", 1998)))
     assert found.metadata == {} and found.reviews == ()
+
+
+# Shaped like TMDB's /search/movie and /movie/{id} responses, cut to the fields the code
+# reads. Popularity is illustrative: the sequels outrank the 2021 film, as they do on TMDB.
+DUNE_SEARCH = [
+    {"id": 1170608, "title": "Dune: Part Three", "release_date": "2026-12-15", "popularity": 310.2},
+    {"id": 693134, "title": "Dune: Part Two", "release_date": "2024-02-27", "popularity": 160.7},
+    {"id": 438631, "title": "Dune", "release_date": "2021-09-15", "popularity": 120.4},
+    {"id": 841, "title": "Dune", "release_date": "1984-12-14", "popularity": 30.9},
+]
+DIRECTORS = {1170608: "Denis Villeneuve", 693134: "Denis Villeneuve", 438631: "Denis Villeneuve", 841: "David Lynch"}
+
+
+def _tmdb_movies(request: httpx.Request) -> dict:
+    if request.url.path.endswith("/search/movie"):
+        return {"results": DUNE_SEARCH}
+    movie_id = int(request.url.path.rsplit("/", 1)[1])
+    movie = next(m for m in DUNE_SEARCH if m["id"] == movie_id)
+    return movie | {"credits": {"crew": [{"job": "Director", "name": DIRECTORS[movie_id]}]},
+                    "reviews": {"results": []}}
+
+
+@pytest.mark.parametrize("work, ref", [
+    (Work("film", "Dune", "Denis Villeneuve", 2021), "tmdb:movie/438631"),
+    (Work("film", "Dune", "David Lynch", 1984), "tmdb:movie/841"),
+])
+def test_tmdb_picks_the_film_from_the_works_year_not_a_more_popular_sequel(serve, monkeypatch, work, ref):
+    monkeypatch.setattr(settings, "tmdb_api_key", "test")
+    serve(_tmdb_movies)
+    assert asyncio.run(film.fetch(work)).metadata["ref"] == ref
