@@ -10,12 +10,16 @@ dials; all ranking stays the deterministic vector math in routers/recommend.py.
 import json
 import logging
 
+from google import genai
 from google.genai import types
 
+from app.config import settings
 from app.dimensions import EMOTIONAL_DIMENSIONS, FELT_KEYS
-from app.services.emotional_analysis import MODEL, client
 
 logger = logging.getLogger(__name__)
+
+client = genai.Client(api_key=settings.gemini_api_key)
+MODEL = "gemini-2.5-flash"
 
 _FELT_SET = set(FELT_KEYS)
 _ENDINGS = ("any", "bleak", "bittersweet", "uplifting")
