@@ -1,23 +1,41 @@
 """
-Seed script: populates the database with a cross-media corpus of well-known
-books, films, shows, anime, manga, and games.
+Seed script: the starter catalogue of books, films, shows, anime, manga and games.
 
 Usage:
-    python -m seed                     # Just insert books (no analysis)
-    python -m seed --analyze           # Insert and run emotional analysis via Gemini
+    python -m seed                      # insert missing works as pending
+    python -m seed --analyze            # also analyze every work that needs it: pending,
+                                        # failed, or produced by another pipeline version
+        [--limit N]                     # at most N works per medium (a pilot)
+        [--max-cost D]                  # stop before the next work once this run has
+                                        # spent D dollars of Claude credit (default 5)
+    python -m seed --sources [--limit N] [--out PATH]
+                                        # free coverage run: what each seed work's
+                                        # sources return; no database, no Claude
+
+`--analyze` is safe to stop and rerun: each work commits on its own, and a rerun picks
+up whatever is still pending, failed or stale.
 """
 
-import asyncio
 import argparse
+import asyncio
+import json
 import logging
+import sys
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
 
-from app.database import init_db, async_session
-from app.models.media import MediaItem
-from app.services.emotional_analysis import analyze_media
-from app.services.embeddings import recompute_all_embeddings
 from sqlalchemy import select
 
+from app.config import settings
+from app.database import async_session, init_db
+from app.models.media import MediaItem
+from app.services.embeddings import recompute_all_embeddings
+from app.services.emotional_analysis import MAX_TOKENS, AnalysisRecord, analyze_item, needs_analysis
+from app.services.sources import SourceUnavailable, Work, gather
+
 logging.basicConfig(level=logging.INFO)
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 SEED_BOOKS = [
@@ -641,81 +659,197 @@ SEED_GAMES = [
 ]
 
 
-async def seed(run_analysis: bool = False):
+# (medium, title, creator, metadata_). Dedup is by (medium, title), so a film
+# adaptation isn't skipped because the namesake book exists.
+SEED_WORKS = (
+    [("book", b["title"], b["author"], b["metadata_"]) for b in SEED_BOOKS]
+    + [("film", f["title"], f["director"], f["metadata_"]) for f in SEED_FILMS]
+    + [("show", s["title"], s["creator"], s["metadata_"]) for s in SEED_SHOWS]
+    + [("anime", a["title"], a["creator"], a["metadata_"]) for a in SEED_ANIME]
+    + [("manga", m["title"], m["creator"], m["metadata_"]) for m in SEED_MANGA]
+    + [("game", g["title"], g["creator"], g["metadata_"]) for g in SEED_GAMES]
+)
+
+
+def _per_medium(items: list, limit: int | None, medium_of) -> list:
+    if limit is None:
+        return list(items)
+    taken = Counter()
+    out = []
+    for x in items:
+        if taken[medium_of(x)] < limit:
+            taken[medium_of(x)] += 1
+            out.append(x)
+    return out
+
+
+async def insert_missing() -> None:
     await init_db()
-
     async with async_session() as session:
-        existing = await session.execute(select(MediaItem.medium, MediaItem.title))
-        existing_keys = {(row[0], row[1]) for row in existing.fetchall()}
-
-        # (medium, title, creator, metadata_) — dedup by (medium, title) so a
-        # film adaptation isn't skipped because the namesake book exists.
-        to_seed = [
-            ("book", b["title"], b["author"], b["metadata_"]) for b in SEED_BOOKS
-        ] + [
-            ("film", f["title"], f["director"], f["metadata_"]) for f in SEED_FILMS
-        ] + [
-            ("show", s["title"], s["creator"], s["metadata_"]) for s in SEED_SHOWS
-        ] + [
-            ("anime", a["title"], a["creator"], a["metadata_"]) for a in SEED_ANIME
-        ] + [
-            ("manga", m["title"], m["creator"], m["metadata_"]) for m in SEED_MANGA
-        ] + [
-            ("game", g["title"], g["creator"], g["metadata_"]) for g in SEED_GAMES
-        ]
-
-        for medium, title, creator, meta in to_seed:
-            if (medium, title) in existing_keys:
-                logger.info(f"Skipping (exists): [{medium}] {title}")
-                continue
-            session.add(MediaItem(
-                medium=medium,
-                title=title,
-                creator=creator,
-                metadata_=meta,
-                analysis_status="pending",
-            ))
-            logger.info(f"Added: [{medium}] {title}")
-
+        existing = set((await session.execute(select(MediaItem.medium, MediaItem.title))).all())
+        added = 0
+        for medium, title, creator, meta in SEED_WORKS:
+            if (medium, title) not in existing:
+                session.add(MediaItem(medium=medium, title=title, creator=creator,
+                                      metadata_=meta, analysis_status="pending"))
+                added += 1
         await session.commit()
+    logger.info(f"Inserted {added} new works ({len(SEED_WORKS) - added} already present)")
 
-    if run_analysis:
-        logger.info("Running emotional analysis on all pending items...")
-        async with async_session() as session:
-            result = await session.execute(
-                select(MediaItem).where(MediaItem.analysis_status == "pending")
-            )
-            pending = result.scalars().all()
 
-            for item in pending:
-                logger.info(f"Analyzing: {item.title}...")
-                try:
-                    analysis = await analyze_media(item.medium, item.title, item.creator)
-                    item.description = analysis["description"]
-                    item.emotion_breakdown = analysis["emotion_breakdown"]
-                    item.emotion_vector = analysis["emotion_vector"]
-                    item.raw_response = analysis["raw_response"]
-                    if analysis.get("cover_image_url"):
-                        item.cover_image_url = analysis["cover_image_url"]
-                    item.analysis_status = "completed"
-                    await session.commit()
-                    logger.info(f"  Done: {item.title}")
-                except Exception as e:
-                    logger.error(f"  Failed: {item.title} -- {e}")
-                    item.analysis_status = "failed"
-                    await session.commit()
+def _texts_by_provider(record: AnalysisRecord) -> tuple[int, int]:
+    texts = record.sources["texts"] if record.sources else []
+    wiki = sum(t["provider"] == "wikipedia" for t in texts)
+    return wiki, len(texts) - wiki
 
-                # Small spacing to stay under LLM / scrape rate limits.
-                await asyncio.sleep(1.0)
 
-            # Standardize all vectors against the corpus centroid.
+@dataclass
+class Run:
+    """Every AnalysisRecord this run produced, for the spending stop and the report."""
+
+    rows: list[tuple[str, str, AnalysisRecord]] = field(default_factory=list)
+
+    @property
+    def spent_usd(self) -> float:
+        return sum(r.cost_usd for _, _, r in self.rows)
+
+    def add(self, item: MediaItem, record: AnalysisRecord) -> str:
+        self.rows.append((item.medium, item.title, record))
+        wiki, reviews = _texts_by_provider(record)
+        status = "ok" if record.completed else f"FAILED {record.failure['reason']} ({record.failure['step']})"
+        tokens_in = sum(c.input_tokens for c in record.calls)
+        tokens_out = sum(c.output_tokens for c in record.calls)
+        return (f"[{item.medium}] {item.title}: {status}; wikipedia {wiki}, reviews {reviews}; "
+                f"{tokens_in:,} in / {tokens_out:,} out; ${record.cost_usd:.4f}")
+
+    def report(self, remaining: int) -> str:
+        records = [r for _, _, r in self.rows]
+        done = [r for r in records if r.completed]
+        failures = Counter(f"{r.failure['reason']} ({r.failure['step']})" for r in records if not r.completed)
+        lines = [f"Analyzed {len(records)} works: {len(done)} completed, {len(records) - len(done)} failed"
+                 + (f" ({', '.join(f'{k}: {n}' for k, n in failures.most_common())})" if failures else ""),
+                 f"Spent ${self.spent_usd:.4f} this run"]
+        for step in ("profile", "scores"):
+            calls = [c for r in records for c in r.calls if c.step == step]
+            if calls:
+                largest = max(c.output_tokens for c in calls)
+                thinking = sum(c.thinking_tokens or 0 for c in calls)
+                lines.append(
+                    f"  {step}: {len(calls)} calls, {sum(c.input_tokens for c in calls):,} tokens in, "
+                    f"{sum(c.output_tokens for c in calls):,} out ({thinking:,} of them thinking); "
+                    f"largest output {largest:,} of max_tokens {MAX_TOKENS:,} ({largest / MAX_TOKENS:.0%})")
+        if done:
+            per_work = self.spent_usd / len(done)
+            lines.append(f"Spend per completed work ${per_work:.4f}; {remaining} works still need analysis, "
+                         f"about ${per_work * remaining:.2f} at this rate")
+        else:
+            lines.append(f"{remaining} works still need analysis")
+        by_medium = defaultdict(list)
+        for medium, _, r in self.rows:
+            if r.sources is not None:
+                by_medium[medium].append(r)
+        if by_medium:
+            lines.append("Sources by medium:")
+        for medium, rs in sorted(by_medium.items()):
+            counts = [_texts_by_provider(r) for r in rs]
+            off_target = sum(bool(r.profile and r.profile.off_target_sources) for r in rs)
+            lines.append(
+                f"  {medium:5} {len(rs):3} works: {sum(w > 0 for w, _ in counts)} with Wikipedia text, "
+                f"{sum(v > 0 for _, v in counts)} with reviews, {sum(w + v == 0 for w, v in counts)} with neither; "
+                f"{off_target} with sources Claude judged off target")
+        return "\n".join(lines)
+
+
+async def analyze(limit: int | None, max_cost: float) -> int:
+    if not settings.anthropic_api_key:
+        logger.error("ANTHROPIC_API_KEY is not set")
+        return 2
+    async with async_session() as session:
+        items = (await session.execute(
+            select(MediaItem).order_by(MediaItem.medium, MediaItem.title))).scalars().all()
+        due = [m for m in items if needs_analysis(m)]
+        reasons = Counter(m.analysis_status if m.analysis_status != "completed" else "stale" for m in due)
+        todo = _per_medium(due, limit, lambda m: m.medium)
+        print(f"{len(due)} works need analysis ({', '.join(f'{n} {k}' for k, n in sorted(reasons.items()))}); "
+              f"this run takes {len(todo)} and stops once it has spent ${max_cost:.2f}", flush=True)
+        run = Run()
+        try:
+            for item in todo:
+                if run.spent_usd >= max_cost:
+                    print(f"Stopping: this run has spent ${run.spent_usd:.4f} (--max-cost {max_cost})")
+                    break
+                print(run.add(item, await analyze_item(session, item)), flush=True)
+        finally:
             await recompute_all_embeddings(session)
+            print(run.report(remaining=sum(needs_analysis(m) for m in items)))
+    return 0 if all(r.completed for _, _, r in run.rows) else 1
 
-    logger.info("Seeding complete.")
+
+async def sources_coverage(limit: int | None, out: str | None) -> None:
+    """Gather every seed work's sources and print what came back, so wrong matches can
+    be spotted before any money is spent."""
+    works = _per_medium([Work(medium, title, creator, meta.get("year"))
+                         for medium, title, creator, meta in SEED_WORKS], limit, lambda w: w.medium)
+    rows = []
+    for w in works:
+        row = {"medium": w.medium, "title": w.title, "creator": w.creator, "year": w.year}
+        try:
+            d = await gather(w)
+        except SourceUnavailable as e:
+            row["error"] = str(e)
+        else:
+            row |= {
+                "article": d.article,
+                "sections": [t.label.removeprefix("Wikipedia: ") for t in d.texts if t.provider == "wikipedia"],
+                "matched": {k: d.metadata.get(k) for k in ("ref", "title", "published_date")},
+                "reviews": sum(t.provider != "wikipedia" for t in d.texts),
+                "texts": len(d.texts),
+                "chars": sum(len(t.text) for t in d.texts),
+            }
+        rows.append(row)
+        print(_coverage_line(row), flush=True)
+
+    print("\nCoverage by medium:")
+    for medium in dict.fromkeys(r["medium"] for r in rows):
+        rs = [r for r in rows if r["medium"] == medium]
+        ok = [r for r in rs if "error" not in r]
+        print(f"  {medium:5} {len(rs):3} works: {sum(bool(r['sections']) for r in ok)} with Wikipedia text, "
+              f"{sum(r['reviews'] > 0 for r in ok)} with reviews, "
+              f"{sum(r['texts'] == 0 for r in ok)} with neither, {len(rs) - len(ok)} unavailable")
+    if out:
+        Path(out).write_text(json.dumps(rows, indent=2, ensure_ascii=False))
+        print(f"Wrote {out}")
+
+
+def _coverage_line(row: dict) -> str:
+    head = f"[{row['medium']}] {row['title']} ({row['year']})"
+    if "error" in row:
+        return f"{head}: UNAVAILABLE {row['error']}"
+    m = row["matched"]
+    provider = f'{m["ref"]} "{m["title"]}" {m["published_date"]}' if m.get("ref") else "no provider match"
+    article = f'"{row["article"]}" ({len(row["sections"])} sections)' if row["article"] else "no article"
+    return f"{head}: wikipedia {article}; {provider}; {row['texts']} texts, {row['chars']:,} chars"
+
+
+async def main(args) -> int:
+    if args.sources:
+        await sources_coverage(args.limit, args.out)
+        return 0
+    await insert_missing()
+    if not args.analyze:
+        return 0
+    return await analyze(args.limit, args.max_cost)
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--analyze", action="store_true", help="Run emotional analysis on seeded books")
-    args = parser.parse_args()
-    asyncio.run(seed(run_analysis=args.analyze))
+    parser = argparse.ArgumentParser(description="Seed and analyze the starter catalogue.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--analyze", action="store_true",
+                      help="analyze every work that is pending, failed, or from another pipeline")
+    mode.add_argument("--sources", action="store_true",
+                      help="print what each seed work's sources return; no database, no Claude")
+    parser.add_argument("--limit", type=int, help="at most N works per medium")
+    parser.add_argument("--max-cost", type=float, default=5.0,
+                        help="--analyze: stop before the next work once this run has spent this many dollars")
+    parser.add_argument("--out", help="--sources: also write the per-work results to this JSON file")
+    sys.exit(asyncio.run(main(parser.parse_args())))
