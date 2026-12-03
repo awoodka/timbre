@@ -1,9 +1,9 @@
-"""Daily allowances for the actions that cost Gemini money, and a per-IP cap on sign-ups.
+"""Daily allowances for the actions that cost money, and a per-IP cap on sign-ups.
 
 Sign-ups are open, so every account gets a small daily allowance of new works (each one
-is two Gemini calls plus scraping), explanations and free-text searches. A site-wide
-ceiling on top of that bounds the bill no matter how many accounts someone makes, and
-the per-IP sign-up cap keeps account farming slow.
+is two Claude calls plus source lookups), explanations and free-text searches (one
+Gemini call each). A site-wide ceiling on top of that bounds the bill no matter how
+many accounts someone makes, and the per-IP sign-up cap keeps account farming slow.
 
 Counts live in the `usage_counters` table (one row per UTC day, subject and action), so
 they're shared across workers and survive restarts. A request is counted before the work
@@ -60,7 +60,7 @@ async def _bump(db: AsyncSession, subject: str, action: str) -> int:
 
 
 async def charge_ai(db: AsyncSession, action: str, user=None) -> None:
-    """Count one Gemini-backed `action` ("add", "explain" or "search") for `user` (None for
+    """Count one paid `action` ("add", "explain" or "search") for `user` (None for
     an anonymous visitor, whose own cap lives in the recommend router) and against the
     site-wide total. Raises 429 once either limit is passed for the day."""
     if user is not None:
