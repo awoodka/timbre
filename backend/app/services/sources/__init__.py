@@ -1,65 +1,62 @@
-"""Per-medium context gathering.
+"""What Timbre knows about a work before it asks Claude.
 
-Each medium contributes a `fetch_metadata(title, creator) -> dict` (the analog of
-Google Books for films/games/etc.); the web-essay and Reddit discourse scraping
-is shared and only adapts its search wording per medium. To add a medium: write a
-`fetch_metadata` and register it in `_METADATA_FETCHERS`.
+MEDIA has one entry per medium. Its `fetch` returns the medium provider's metadata and
+that provider's own user reviews from the same response (TMDB for films and shows,
+AniList for anime and manga), so the reviews always belong to the work the metadata
+matched. Wikipedia is the one source every medium shares.
 
-`gather_context` returns a uniform shape consumed by emotional_analysis:
-    {"metadata": {...}, "essays": [...], "reddit": [...]}
+To add a medium: write `async def fetch(work) -> Found` and add one MEDIA entry.
 """
 
-import asyncio
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 
-from app.services.sources import anime_manga as _am
-from app.services.sources import book as _book
-from app.services.sources import film as _film
-from app.services.sources import game as _game
-from app.services.sources import show as _show
-from app.services.sources import web as _web
+from app.services.sources import anime_manga, book, film, game, show, wikipedia
+from app.services.sources._common import (
+    SYNOPSIS_CHARS, Dossier, Found, HumanText, SourceUnavailable, Work, clean_markup, clip,
+)
 
-# Human-readable noun per medium, used in prompts and search queries.
-MEDIUM_NOUNS = {
-    "book": "book",
-    "film": "film",
-    "show": "TV show",
-    "game": "video game",
-    "manga": "manga",
-    "anime": "anime series",
-    "music": "album",
+__all__ = ["MEDIA", "Dossier", "HumanText", "SourceUnavailable", "Work", "gather", "lookup_metadata"]
+
+
+@dataclass(frozen=True)
+class MediumSpec:
+    noun: str  # in prompts and the Wikipedia search
+    # Whole words that identify this medium in a Wikipedia short description;
+    # an anime's article is often the manga's or light novel's.
+    wiki_words: tuple[str, ...]
+    fetch: Callable[[Work], Awaitable[Found]]
+
+
+MEDIA: dict[str, MediumSpec] = {
+    "book": MediumSpec("book", ("novel", "novella", "book", "memoir", "short story",
+                                "short stories", "poem", "poetry", "play", "graphic novel"), book.fetch),
+    "film": MediumSpec("film", ("film",), film.fetch),
+    "show": MediumSpec("TV show", ("television series", "tv series", "miniseries", "sitcom",
+                                   "web series", "television program", "television programme"), show.fetch),
+    "anime": MediumSpec("anime series", ("anime", "manga", "light novel", "visual novel"), anime_manga.fetch_anime),
+    "manga": MediumSpec("manga", ("manga", "manhwa"), anime_manga.fetch_manga),
+    "game": MediumSpec("video game", ("game",), game.fetch),
 }
 
-# medium -> async (title, creator) -> metadata dict
-_METADATA_FETCHERS = {
-    "book": _book.fetch_metadata,
-    "film": _film.fetch_metadata,
-    "show": _show.fetch_metadata,
-    "anime": _am.fetch_anime,
-    "manga": _am.fetch_manga,
-    "game": _game.fetch_metadata,
-}
 
-
-async def _fetch_metadata(medium: str, title: str, creator: str) -> dict:
-    fetch = _METADATA_FETCHERS.get(medium)
-    return await fetch(title, creator) if fetch else {}
+async def gather(work: Work) -> Dossier:
+    """Metadata and human-written text for one work. Raises SourceUnavailable rather
+    than return a dossier that lost a source to an outage, and KeyError for an unknown
+    medium. The provider goes first because its other titles help find the article."""
+    spec = MEDIA[work.medium]
+    found = await spec.fetch(work)
+    meta = found.metadata
+    titles = (work.title, meta.get("title", ""), *meta.get("aliases", ()))
+    article, wiki = await wikipedia.fetch(work, spec.noun, spec.wiki_words, titles)
+    synopsis = clip(clean_markup(meta.get("description") or ""), SYNOPSIS_CHARS)
+    return Dossier(work, meta, synopsis, article, wiki + found.reviews)
 
 
 async def lookup_metadata(medium: str, title: str, creator: str = "") -> dict:
-    """Public single-best-match metadata lookup (the add-media confirm step).
-
-    Uses the same per-medium fetcher analysis uses; returns {} on no match or a
-    missing API key (film/show/game need TMDB/RAWG keys; book/anime/manga don't).
-    """
-    return await _fetch_metadata(medium, title, creator)
-
-
-async def gather_context(medium: str, title: str, creator: str) -> dict:
-    """Gather metadata + discourse for any medium."""
-    noun = MEDIUM_NOUNS.get(medium, medium)
-    metadata, essays, reddit = await asyncio.gather(
-        _fetch_metadata(medium, title, creator),
-        _web.search_and_scrape_essays(title, creator, noun),
-        _web.search_reddit(title, creator, noun),
-    )
-    return {"metadata": metadata, "essays": essays, "reddit": reddit}
+    """Single best metadata match, for the add-media confirm step and backfill_covers.
+    {} on no match, a missing API key, an unknown medium, or a provider that is down."""
+    try:
+        return (await MEDIA[medium].fetch(Work(medium, title, creator))).metadata
+    except (KeyError, SourceUnavailable):
+        return {}

@@ -1,0 +1,218 @@
+"""Which article and which AniList entry a work gets, and how their text is shaped.
+
+No network and no database: provider responses are served from captured fixtures.
+"""
+
+import asyncio
+import json
+from pathlib import Path
+
+import httpx
+import pytest
+
+from app.services.sources import MEDIA, Work, anime_manga, wikipedia
+from app.services.sources._common import WIKIPEDIA_CHARS, HumanText, Throttle, clean_markup, clip
+from app.services.sources.wikipedia import Candidate, _keep_sections, _pick_article
+
+FIXTURES = Path(__file__).parent / "fixtures"
+WIKI = "https://en.wikipedia.org/wiki/"
+
+
+@pytest.fixture
+def serve(monkeypatch):
+    """Route every httpx request to `handler(request) -> dict` and drop the pacing."""
+    real_client = httpx.AsyncClient
+
+    def install(handler):
+        transport = httpx.MockTransport(lambda request: httpx.Response(200, json=handler(request)))
+        monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: real_client(transport=transport, **kw))
+        monkeypatch.setattr(wikipedia, "_THROTTLE", Throttle(0))
+        monkeypatch.setattr(anime_manga, "_THROTTLE", Throttle(0))
+
+    return install
+
+
+def _pick(work: Work, cands: list[Candidate]) -> str | None:
+    spec = MEDIA[work.medium]
+    page = _pick_article(cands, (work.title,), work, spec.wiki_words)
+    return page and page.title
+
+
+THE_ROAD = [
+    Candidate("Cormac McCarthy", "American writer (1933-2023)", WIKI + "Cormac_McCarthy"),
+    Candidate("The Road (2009 film)", "2009 film by John Hillcoat", WIKI + "The_Road_(2009_film)"),
+    Candidate("The Road", "2006 novel by Cormac McCarthy", WIKI + "The_Road"),
+    Candidate("The Road (disambiguation)", "Topics referred to by the same term", WIKI + "The_Road_(disambiguation)"),
+]
+
+
+def test_the_road_novel_gets_the_novel_not_the_film_or_the_author():
+    assert _pick(Work("book", "The Road", "Cormac McCarthy", 2006), THE_ROAD) == "The Road"
+
+
+def test_the_road_film_gets_the_film():
+    assert _pick(Work("film", "The Road", "John Hillcoat", 2009), THE_ROAD) == "The Road (2009 film)"
+
+
+UP = Candidate("Up (2009 film)", "2009 American animated film by Pixar", WIKI + "Up_(2009_film)")
+UP_IN_THE_AIR = Candidate("Up in the Air (2009 film)", "2009 film by Jason Reitman", WIKI + "Up_in_the_Air_(2009_film)")
+
+
+def test_up_in_the_air_gets_its_own_film_not_up():
+    work = Work("film", "Up in the Air", "Jason Reitman", 2009)
+    assert _pick(work, [UP, UP_IN_THE_AIR]) == "Up in the Air (2009 film)"
+    assert _pick(work, [UP]) is None
+
+
+def test_a_title_matches_its_own_main_title_before_a_subtitle():
+    anohana = Candidate("Anohana: The Flower We Saw That Day", "Japanese anime television series", WIKI + "Anohana")
+    assert _pick(Work("anime", "Anohana", "A-1 Pictures", 2011), [anohana]) == anohana.title
+
+
+def test_a_page_without_a_short_description_needs_an_exact_title():
+    bare = Candidate("Haibane Renmei", "", WIKI + "Haibane_Renmei")
+    assert _pick(Work("anime", "Haibane Renmei", "Radix", 2002), [bare]) == "Haibane Renmei"
+    assert _pick(Work("anime", "Haibane Renmei: Charcoal Feathers", "Radix", 2002), [bare]) is None
+
+
+def _paragraph(topic: str, n: int = 4) -> str:
+    return " ".join(f"Critics wrote about the {topic} of the work at some length, sentence {i}." for i in range(n))
+
+
+def _wiki_responses(lead: str):
+    extract = f"{lead}\n\n== Reception ==\n{_paragraph('reception')}\n\n== Plot ==\n{_paragraph('plot')}"
+
+    def handler(request: httpx.Request) -> dict:
+        if "generator" in request.url.params:
+            return {"query": {"pages": [{"title": "Haibane Renmei", "index": 1,
+                                         "fullurl": WIKI + "Haibane_Renmei"}]}}
+        return {"query": {"pages": [{"title": "Haibane Renmei", "extract": extract}]}}
+
+    return handler
+
+
+def test_a_page_without_a_short_description_is_used_when_its_lead_names_the_medium(serve):
+    serve(_wiki_responses("Haibane Renmei is a 2002 Japanese anime television series."))
+    work = Work("anime", "Haibane Renmei", "Radix", 2002)
+    article, texts = asyncio.run(wikipedia.fetch(work, "anime series", MEDIA["anime"].wiki_words, (work.title,)))
+    assert article == "Haibane Renmei"
+    assert [t.label for t in texts] == ["Wikipedia: Reception"]
+
+
+def test_a_page_without_a_short_description_is_skipped_when_its_lead_is_about_something_else(serve):
+    serve(_wiki_responses("Haibane Renmei is a 1998 album by a Finnish band."))
+    work = Work("anime", "Haibane Renmei", "Radix", 2002)
+    assert asyncio.run(wikipedia.fetch(work, "anime series", MEDIA["anime"].wiki_words, (work.title,))) == (None, ())
+
+
+EXTRACT = f"""The Road is a 2006 novel.
+
+== Plot ==
+{_paragraph('plot')}
+
+== Release ==
+{_paragraph('release')}
+
+=== Critical response ===
+{_paragraph('critical response')}
+
+== Reception ==
+{_paragraph('reception')}
+
+=== Box office ===
+{_paragraph('box office')}
+
+=== Accolades ===
+{_paragraph('awards')}
+
+=== Japan ===
+{_paragraph('Japanese reception')}
+
+== Themes ==
+{_paragraph('themes')}
+"""
+
+
+def test_keep_sections_keeps_criticism_and_themes_and_drops_the_rest():
+    labels = [t.label for t in _keep_sections(EXTRACT, WIKI + "The_Road")]
+    assert labels == ["Wikipedia: Themes", "Wikipedia: Critical response",
+                      "Wikipedia: Reception", "Wikipedia: Japan"]
+
+
+def test_keep_sections_links_each_section_and_stays_within_the_cap():
+    huge = f"Lead.\n\n== Themes ==\n{_paragraph('themes', 400)}\n\n== Reception ==\n{_paragraph('reception', 400)}"
+    texts = _keep_sections(huge, WIKI + "The_Road")
+    assert texts[0].url == WIKI + "The_Road#Themes"
+    assert sum(len(t.text) for t in texts) <= WIKIPEDIA_CHARS
+
+
+def test_clip_cuts_at_the_last_paragraph_break_that_fits():
+    first, second = "One. " * 120, "Two. " * 120
+    assert clip(f"{first.strip()}\n\n{second.strip()}", 800) == first.strip()
+
+
+def test_clip_cuts_at_a_sentence_end_when_no_paragraph_break_fits():
+    text = " ".join(f"Sentence number {i} is here." for i in range(200))
+    clipped = clip(text, 1000)
+    assert len(clipped) <= 1000 and text.startswith(clipped) and clipped.endswith(".")
+    assert len(clipped) > 900
+
+
+def test_clip_leaves_text_that_fits_alone():
+    assert clip("Short.", 100) == "Short."
+
+
+def test_human_text_records_how_long_the_original_was_and_skips_scraps():
+    long = HumanText.make(provider="tmdb", kind="audience", label="x", url="u", raw="Word. " * 1000, cap=3000)
+    assert long.clipped_from == len(("Word. " * 1000).strip()) and len(long.text) <= 3000
+    assert HumanText.make(provider="tmdb", kind="audience", label="x", url="u", raw="Too short.", cap=3000) is None
+
+
+def test_clean_markup_removes_anilist_markup_and_keeps_paragraphs():
+    raw = ("<center>img220(https://i.imgur.com/x.jpg)</center>\n~~~__Fruits Basket__~~~\n\n"
+           "<h1><b>Story</b></h1>\n\nTohru is *kind*.<br><br>~!Kyo&#039;s true form!~ is a "
+           "[twist](https://anilist.co/x).\n\n\n\nyoutube(abc123)\n---\nScore: 9/10")
+    assert clean_markup(raw) == ("Fruits Basket\n\nStory\n\nTohru is kind.\n\nKyo's true form is a twist."
+                                 "\n\nScore: 9/10")
+
+
+def _anilist(fixture: str):
+    data = json.loads((FIXTURES / fixture).read_text())
+    return data, lambda request: data
+
+
+def _review_urls(data: dict, media_id: int) -> set[str]:
+    media = next(m for m in data["data"]["Page"]["media"] if m["id"] == media_id)
+    return {r["siteUrl"] for r in media["reviews"]["nodes"]}
+
+
+def test_anilist_picks_the_2011_madhouse_hunter_x_hunter_not_the_1999_one(serve):
+    data, handler = _anilist("anilist_hunter_x_hunter_anime.json")
+    serve(handler)
+    found = asyncio.run(anime_manga.fetch_anime(Work("anime", "Hunter x Hunter", "Madhouse", 2011)))
+    assert found.metadata["ref"] == "anilist:11061"
+    assert found.reviews and {r.url for r in found.reviews} <= _review_urls(data, 11061)
+
+
+def test_anilist_picks_the_2019_tms_fruits_basket_not_the_2001_one(serve):
+    data, handler = _anilist("anilist_fruits_basket_anime.json")
+    serve(handler)
+    found = asyncio.run(anime_manga.fetch_anime(Work("anime", "Fruits Basket", "TMS Entertainment", 2019)))
+    assert found.metadata["ref"] == "anilist:105334"
+    assert found.reviews and {r.url for r in found.reviews} <= _review_urls(data, 105334)
+
+
+def test_anilist_matches_a_manga_author_across_romanizations(serve):
+    _, handler = _anilist("anilist_berserk_manga.json")
+    serve(handler)
+    found = asyncio.run(anime_manga.fetch_manga(Work("manga", "Berserk", "Kentaro Miura", 1989)))
+    assert found.metadata["ref"] == "anilist:30002"
+    assert "Kentarou Miura" in found.metadata["creators"]
+    assert all("Translator" not in c for c in found.metadata["creators"])
+
+
+def test_anilist_returns_nothing_when_no_candidate_matches(serve):
+    _, handler = _anilist("anilist_hunter_x_hunter_anime.json")
+    serve(handler)
+    found = asyncio.run(anime_manga.fetch_anime(Work("anime", "Cowboy Bebop", "Sunrise", 1998)))
+    assert found.metadata == {} and found.reviews == ()
