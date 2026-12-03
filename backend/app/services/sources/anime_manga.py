@@ -75,17 +75,19 @@ def _strip_year(title: str) -> str:
 
 def _pick(media: list[dict], work: Work, kind: str) -> dict | None:
     """The candidate that is this work. Only candidates whose title or creator (main
-    studio for anime, Story/Art staff for manga) matches qualify; among them, exact title
-    3, creator 2, start year 2 (off by one 1), a series format 1. Ties keep AniList's
+    studio for anime, Story/Art staff for manga) matches qualify, and one that started
+    more than a year from the work's year needs both. Among them, exact title 3,
+    creator 2, start year 2 (off by one 1), a series format 1. Ties keep AniList's
     search order."""
     wanted = normalize_title(work.title)
     best, best_score = None, 0
     for m in media:
         title = any(_strip_year(t) == wanted for t in _titles(m))
         creator = any(same_name(c, work.creator) for c in _creators(m, kind))
-        if not (title or creator):
-            continue
         year = (m.get("startDate") or {}).get("year")
+        far = bool(work.year and year and abs(year - work.year) > 1)
+        if not (title and creator if far else title or creator):
+            continue
         score = (3 * title + 2 * creator
                  + (2 if work.year and year == work.year else 1 if work.year and year and abs(year - work.year) == 1 else 0)
                  + (m.get("format") in _FORMATS[kind]))

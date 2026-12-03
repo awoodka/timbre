@@ -273,6 +273,13 @@ def test_anilist_matches_a_manga_author_across_romanizations(serve):
     assert all("Translator" not in c for c in found.metadata["creators"])
 
 
+def test_anilist_never_takes_a_spin_off_from_another_year_that_shares_only_the_title(serve):
+    _, handler = _anilist("anilist_natsumes_book_of_friends_anime.json")
+    serve(handler)
+    found = asyncio.run(anime_manga.fetch_anime(Work("anime", "Natsume's Book of Friends", "Brain's Base", 2008)))
+    assert found.metadata == {} and found.reviews == ()
+
+
 def test_anilist_returns_nothing_when_no_candidate_matches(serve):
     _, handler = _anilist("anilist_hunter_x_hunter_anime.json")
     serve(handler)
