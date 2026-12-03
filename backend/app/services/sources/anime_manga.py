@@ -1,8 +1,10 @@
 """Anime and manga: AniList GraphQL (no key).
 
-One query returns up to five candidates with their metadata and top-rated user reviews,
-so the reviews always belong to the work the metadata matched. Titles are stored as
-the English title when there is one, so a manga and its anime share a title.
+One query returns up to ten candidates with their metadata and top-rated user reviews,
+so the reviews always belong to the work the metadata matched. Ten, because a long
+series' later seasons and specials can push its first season down the results. Titles
+are stored as the English title when there is one, so a manga and its anime share a
+title.
 """
 
 import re
@@ -19,7 +21,7 @@ ANILIST = "https://graphql.anilist.co"
 _THROTTLE = Throttle(2.1)
 
 QUERY = """query ($search: String, $type: MediaType) {
-  Page(perPage: 5) {
+  Page(perPage: 10) {
     media(search: $search, type: $type, sort: SEARCH_MATCH) {
       id siteUrl format startDate { year }
       title { english romaji } synonyms
