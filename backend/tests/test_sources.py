@@ -54,6 +54,11 @@ def test_the_road_film_gets_the_film():
     assert _pick(Work("film", "The Road", "John Hillcoat", 2009), THE_ROAD) == "The Road (2009 film)"
 
 
+def test_a_page_about_the_work_in_another_medium_is_never_used():
+    adaptations = [c for c in THE_ROAD if c.title != "The Road"]
+    assert _pick(Work("book", "The Road", "Cormac McCarthy", 2006), adaptations) is None
+
+
 UP = Candidate("Up (2009 film)", "2009 American animated film by Pixar", WIKI + "Up_(2009_film)")
 UP_IN_THE_AIR = Candidate("Up in the Air (2009 film)", "2009 film by Jason Reitman", WIKI + "Up_in_the_Air_(2009_film)")
 
@@ -192,6 +197,13 @@ def test_anilist_picks_the_2011_madhouse_hunter_x_hunter_not_the_1999_one(serve)
     found = asyncio.run(anime_manga.fetch_anime(Work("anime", "Hunter x Hunter", "Madhouse", 2011)))
     assert found.metadata["ref"] == "anilist:11061"
     assert found.reviews and {r.url for r in found.reviews} <= _review_urls(data, 11061)
+
+
+def test_anilist_matches_the_studio_when_the_year_is_unknown(serve):
+    _, handler = _anilist("anilist_hunter_x_hunter_anime.json")
+    serve(handler)
+    found = asyncio.run(anime_manga.fetch_anime(Work("anime", "Hunter x Hunter", "Madhouse")))
+    assert found.metadata["ref"] == "anilist:11061"
 
 
 def test_anilist_picks_the_2019_tms_fruits_basket_not_the_2001_one(serve):
