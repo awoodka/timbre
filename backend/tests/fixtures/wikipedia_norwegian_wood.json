@@ -1,0 +1,172 @@
+{
+ "search": {
+  "batchcomplete": true,
+  "continue": {
+   "gsroffset": 8,
+   "continue": "gsroffset||"
+  },
+  "query": {
+   "pages": [
+    {
+     "pageid": 21241,
+     "ns": 0,
+     "title": "Norway",
+     "index": 6,
+     "description": "Country in Northern Europe",
+     "descriptionsource": "local",
+     "contentmodel": "wikitext",
+     "pagelanguage": "en",
+     "pagelanguagehtmlcode": "en",
+     "pagelanguagedir": "ltr",
+     "touched": "2026-12-03T15:49:32Z",
+     "lastrevid": 1389416947,
+     "length": 235234,
+     "fullurl": "https://en.wikipedia.org/wiki/Norway",
+     "editurl": "https://en.wikipedia.org/w/index.php?title=Norway&action=edit",
+     "canonicalurl": "https://en.wikipedia.org/wiki/Norway"
+    },
+    {
+     "pageid": 173757,
+     "ns": 0,
+     "title": "Norwegian Forest Cat",
+     "index": 8,
+     "description": "Breed of domestic cat",
+     "descriptionsource": "local",
+     "contentmodel": "wikitext",
+     "pagelanguage": "en",
+     "pagelanguagehtmlcode": "en",
+     "pagelanguagedir": "ltr",
+     "touched": "2026-11-28T00:00:28Z",
+     "lastrevid": 1360797830,
+     "length": 21864,
+     "fullurl": "https://en.wikipedia.org/wiki/Norwegian_Forest_Cat",
+     "editurl": "https://en.wikipedia.org/w/index.php?title=Norwegian_Forest_Cat&action=edit",
+     "canonicalurl": "https://en.wikipedia.org/wiki/Norwegian_Forest_Cat"
+    },
+    {
+     "pageid": 262837,
+     "ns": 0,
+     "title": "Norwegian Wood (This Bird Has Flown)",
+     "index": 3,
+     "description": "1965 song by the Beatles",
+     "descriptionsource": "local",
+     "contentmodel": "wikitext",
+     "pagelanguage": "en",
+     "pagelanguagehtmlcode": "en",
+     "pagelanguagedir": "ltr",
+     "touched": "2026-12-02T22:45:47Z",
+     "lastrevid": 1380653764,
+     "length": 35822,
+     "fullurl": "https://en.wikipedia.org/wiki/Norwegian_Wood_(This_Bird_Has_Flown)",
+     "editurl": "https://en.wikipedia.org/w/index.php?title=Norwegian_Wood_(This_Bird_Has_Flown)&action=edit",
+     "canonicalurl": "https://en.wikipedia.org/wiki/Norwegian_Wood_(This_Bird_Has_Flown)"
+    },
+    {
+     "pageid": 1173887,
+     "ns": 0,
+     "title": "Norwegian Wood (novel)",
+     "index": 1,
+     "description": "1987 novel by Haruki Murakami",
+     "descriptionsource": "local",
+     "contentmodel": "wikitext",
+     "pagelanguage": "en",
+     "pagelanguagehtmlcode": "en",
+     "pagelanguagedir": "ltr",
+     "touched": "2026-11-26T02:06:39Z",
+     "lastrevid": 1387932443,
+     "length": 19152,
+     "fullurl": "https://en.wikipedia.org/wiki/Norwegian_Wood_(novel)",
+     "editurl": "https://en.wikipedia.org/w/index.php?title=Norwegian_Wood_(novel)&action=edit",
+     "canonicalurl": "https://en.wikipedia.org/wiki/Norwegian_Wood_(novel)"
+    },
+    {
+     "pageid": 1626384,
+     "ns": 0,
+     "title": "Fjord horse",
+     "redirecttitle": "Norwegian Fjord Horse",
+     "index": 7,
+     "description": "Breed of horse",
+     "descriptionsource": "local",
+     "contentmodel": "wikitext",
+     "pagelanguage": "en",
+     "pagelanguagehtmlcode": "en",
+     "pagelanguagedir": "ltr",
+     "touched": "2026-12-02T21:00:16Z",
+     "lastrevid": 1363742034,
+     "length": 18902,
+     "fullurl": "https://en.wikipedia.org/wiki/Fjord_horse",
+     "editurl": "https://en.wikipedia.org/w/index.php?title=Fjord_horse&action=edit",
+     "canonicalurl": "https://en.wikipedia.org/wiki/Fjord_horse"
+    },
+    {
+     "pageid": 5627379,
+     "ns": 0,
+     "title": "Karl Ove Knausgård",
+     "redirecttitle": "Autumn (Knausgård book)",
+     "index": 4,
+     "description": "Norwegian author (born 1968)",
+     "descriptionsource": "local",
+     "contentmodel": "wikitext",
+     "pagelanguage": "en",
+     "pagelanguagehtmlcode": "en",
+     "pagelanguagedir": "ltr",
+     "touched": "2026-11-30T20:20:54Z",
+     "lastrevid": 1385637436,
+     "length": 41150,
+     "fullurl": "https://en.wikipedia.org/wiki/Karl_Ove_Knausg%C3%A5rd",
+     "editurl": "https://en.wikipedia.org/w/index.php?title=Karl_Ove_Knausg%C3%A5rd&action=edit",
+     "canonicalurl": "https://en.wikipedia.org/wiki/Karl_Ove_Knausg%C3%A5rd"
+    },
+    {
+     "pageid": 28210952,
+     "ns": 0,
+     "title": "Norwegian Wood (film)",
+     "index": 2,
+     "description": "2010 Japanese romantic drama film by Tran Anh Hung",
+     "descriptionsource": "local",
+     "contentmodel": "wikitext",
+     "pagelanguage": "en",
+     "pagelanguagehtmlcode": "en",
+     "pagelanguagedir": "ltr",
+     "touched": "2026-11-30T22:50:53Z",
+     "lastrevid": 1372097837,
+     "length": 13535,
+     "fullurl": "https://en.wikipedia.org/wiki/Norwegian_Wood_(film)",
+     "editurl": "https://en.wikipedia.org/w/index.php?title=Norwegian_Wood_(film)&action=edit",
+     "canonicalurl": "https://en.wikipedia.org/wiki/Norwegian_Wood_(film)"
+    },
+    {
+     "pageid": 42478967,
+     "ns": 0,
+     "title": "My Struggle (Knausgård novels)",
+     "index": 5,
+     "description": "Series of novels by Karl Knausgård",
+     "descriptionsource": "local",
+     "contentmodel": "wikitext",
+     "pagelanguage": "en",
+     "pagelanguagehtmlcode": "en",
+     "pagelanguagedir": "ltr",
+     "touched": "2026-12-01T00:58:58Z",
+     "lastrevid": 1378440256,
+     "length": 25657,
+     "fullurl": "https://en.wikipedia.org/wiki/My_Struggle_(Knausg%C3%A5rd_novels)",
+     "editurl": "https://en.wikipedia.org/w/index.php?title=My_Struggle_(Knausg%C3%A5rd_novels)&action=edit",
+     "canonicalurl": "https://en.wikipedia.org/wiki/My_Struggle_(Knausg%C3%A5rd_novels)"
+    }
+   ]
+  }
+ },
+ "extract": {
+  "batchcomplete": true,
+  "query": {
+   "pages": [
+    {
+     "pageid": 1173887,
+     "ns": 0,
+     "title": "Norwegian Wood (novel)",
+     "extract": "Norwegian Wood (ノルウェイの森, Noruwei no Mori) is a 1987 novel by Japanese author Haruki Murakami.\nThe novel is a nostalgic story of loss. It is told from the first-person perspective of Toru Watanabe, who looks back on his days as a college student living in Tokyo. Through Watanabe's reminiscences, readers see him develop relationships with two very different women—the beautiful yet emotionally troubled Naoko, and the outgoing, lively Midori.\nThis novel is set in late-1960s Tokyo during a period when Japanese students, like those of many other nations, were protesting against the established order. While it serves as the backdrop against which the events of the novel unfold, Murakami (through the eyes of Watanabe and Midori) portrays the student movement as largely weak-willed and hypocritical. \nMurakami adapted the first section of the novel from an earlier short story, \"Firefly\". The story was subsequently included in the collection Blind Willow, Sleeping Woman. \nNorwegian Wood was hugely popular with Japanese youth and made Murakami something of a superstar in his native country (apparently much to his dismay at the time). During the height of the popularity, Murakami would even leave Japan for a time.\nA film adaptation with the same title was released in 2010, directed by Tran Anh Hung.\n\n\n== Title ==\nThe original Japanese title, Noruwei no Mori, is the standard Japanese translation of the title of the Beatles song \"Norwegian Wood (This Bird Has Flown)\". This song is often described in the novel, and is the favorite song of the character Naoko. Mori in the Japanese title translates into English as \"wood\" in the sense of \"forest\", not the material \"wood\", even though the song lyrics refer to the latter. Forest settings and imagery are significant in the novel.\n\n\n== Characters ==\nToru Watanabe (ワタナベ トオル, Watanabe Tōru) – The protagonist and narrator. He is a Tokyo college student of average ability, majoring in drama without reason or conviction for doing so. Unlike most students, he is interested in Western, and in particular, American literature. He was Kizuki's best friend, and develops romantic relationships with Naoko and, later, Midori.\nNaoko (直子, Naoko) – A beautiful but emotionally fragile woman who was Kizuki's girlfriend, but becomes involved with Watanabe after Kizuki's death. Naoko's older sister took her own life at age 17, which, along with Kizuki's suicide, has a lasting effect on Naoko's emotional stability and she resides in a psychiatric institution for most of the story.\nMidori Kobayashi (小林 緑, Kobayashi Midori) – A vivacious, outgoing, and provocative classmate of Watanabe. She and her sister help their absent father run a small bookstore after her mother's death from brain cancer. She originally had a boyfriend but develops feelings for Watanabe as she gets to know him more, putting Watanabe in a tough situation.\nReiko Ishida (石田 玲子, Ishida Reiko) – A patient of the mountain asylum to which Naoko retreats. She and Naoko room together and become close friends. An accomplished pianist and guitarist, Reiko has endured lifelong mental problems that wrecked her professional musical career and later her marriage. She attempts to advise Watanabe and Naoko in their relationship.\nKizuki (キズキ, Kizuki) – Watanabe's best friend in high school, and Naoko's first boyfriend. Kizuki took his own life when he was 17, which has a lasting effect on both Watanabe and Naoko.\nNagasawa (永沢, Nagasawa) – A diplomacy student at the elite University of Tokyo whose friendship with Watanabe is kindled over a shared love of The Great Gatsby. Nagasawa is unusually charismatic and complex in both his ideals and personal relationships. Watanabe routinely accompanies Nagasawa on outings to bars, where they pick up girls for one-night stands. Nagasawa never seems to feel much guilt over these transgressions other than admitting that his girlfriend, Hatsumi, deserves better.\nHatsumi (ハツミ, Hatsumi) – The long-suffering girlfriend of Nagasawa. A kind woman by nature, she tries to offer advice to Watanabe, who is reluctant to confide in her or Nagasawa. Two years after Nagasawa leaves for Germany, Hatsumi marries, only to commit suicide after another two years. News of this prompts Watanabe to end his friendship with Nagasawa.\n\"Storm Trooper\" (突撃隊, Totsugekitai) – Watanabe's dormitory roommate who is obsessed with cleanliness, and who is majoring in cartography in preparation for a career at the Geographical Survey Institute of Japan. His neurotic behavior is a source of annoyance and mockery among the others in the dormitory. He later moves out without warning, leaving their room entirely to Watanabe until he moves out of the dorm altogether.\nItoh – An art student whom Watanabe meets after moving out of the dorm he shared with Nagasawa and Storm Trooper. The two share a love of Boris Vian. He has a girlfriend in his hometown of Nagasaki, but her unease about Itoh's chosen career leads him to worry about their relationship.\nMomoko \"Momo\" Kobayashi – Midori's elder sister.\nMr. Kobayashi – Midori's widowed father. Midori had initially said that he had emigrated to Uruguay, but that later turns out to be a lie; Mr. Kobayashi was actually in a hospital in Tokyo, with brain cancer. When Midori and Watanabe visit him, Watanabe briefly stays to take care of him alone. He later dies, and his daughters sell the bookstore to move elsewhere.\n\n\n== Plot synopsis ==\nThirty-seven-year-old Toru Watanabe is landing in Hamburg, West Germany, when he hears an orchestral cover of the Beatles song \"Norwegian Wood\". He is suddenly overwhelmed by feelings of loss and nostalgia. He thinks back to the 1960s, when so much happened that touched his life.\nNorwegian Wood follows Watanabe, his classmate Kizuki, and Kizuki’s girlfriend Naoko, who share a close friendship. Kizuki and Naoko, in particular, see themselves as deeply connected, while Watanabe is content to remain part of their circle.\nThis sense of stability is shattered when Kizuki unexpectedly takes his own life on his 17th birthday. His death profoundly affects both Watanabe and Naoko: Watanabe becomes preoccupied with the presence of death, while Naoko feels as though she has lost an essential part of herself. The two grow closer, spending Sundays walking together, though their feelings remain unspoken.\nOn the night of Naoko’s 20th birthday, she experiences emotional vulnerability, and the two become physically intimate. Soon afterward, Naoko leaves Watanabe a letter explaining that she needs time apart and has decided to leave college to stay at a sanatorium.\nThese events are set against a backdrop of civil unrest. The students at Watanabe's college go on strike and call for a revolution. Inexplicably, the students end their strike and act as if nothing had happened, which enrages Watanabe as a sign of hypocrisy.\nWatanabe is befriended by a fellow drama classmate, Midori Kobayashi. She is everything that Naoko is not—outgoing, vivacious, and supremely self-confident. Despite his love for Naoko, Watanabe finds himself attracted to Midori as well. Midori reciprocates his feelings, and their friendship grows during Naoko's absence. Watanabe and Midori share a special kind of relationship where both of them understand each other.\nWatanabe visits Naoko at her secluded mountain sanatorium near Kyoto. There he meets Reiko Ishida, an older patient there who has become Naoko's confidante. During this and subsequent visits, Reiko and Naoko reveal more about their past: Reiko talks about the cause of her collapse into mental illness and details the failure of her marriage, while Naoko talks about the unexpected suicide of her older sister several years ago.\nWhen he returns to Tokyo, Watanabe is distracted by his continuing thoughts about Naoko, and unintentionally alienates Midori by moving to a suburb without telling her. He writes a letter to Reiko, asking for her advice about his conflicted affections for both Naoko and Midori. He does not want to hurt Naoko, but he does not want to lose Midori either. Reiko counsels him to seize this chance for happiness and see how his relationship with Midori turns out.\nA later letter informs Watanabe that Naoko has killed herself. Watanabe, grieving and in a daze, wanders aimlessly around Japan, while Midori—with whom he has not kept in touch—wonders what has happened to him. After about a month of wandering, he returns to the Tokyo area and gets in contact with Reiko, who leaves the sanatorium to come to visit. Reiko stays with Watanabe, and they hold an informal memorial service for Naoko on his rooftop. Afterward, Reiko and Watanabe have sex. It is through this experience and the intimate conversation that Watanabe and Reiko share that night, that he comes to realize that Midori is the most important person in his life. After he sees Reiko off, Watanabe calls Midori to declare his love for her. Midori asks, \"Where are you now?\", and the novel ends with Watanabe pondering that question.\n\n\n== English translations ==\nNorwegian Wood has been translated into English twice. The first translation was by Alfred Birnbaum, who translated several of Murakami's earlier novels, and was published, in Japan only, in 1989 by Kodansha as part of the Kodansha English Library series. Like other books in this pocket-sized series, the English text was intended for Japanese students of English, and the book featured an appendix listing the Japanese text for key English phrases encountered in the novel. This edition kept the two-volume division of the original Japanese version and its color scheme, the first volume having a red cover, the second green (the first UK edition in 2000 also kept this division and appearance). This earlier translation has been discontinued in Japan.\nThe second translation, by Jay Rubin, is the authorized version for publication outside Japan and was first published in 2000 by Harvill Press in the UK, and Vintage International in the United States.\nThe two translations differ somewhat. There are differences in nicknames: Watanabe's roommate, for example, is called \"Kamikaze\" in the Birnbaum translation, and \"Storm Trooper\" in the Rubin translation.\nNo English trade hardcover edition of the novel was published until October 2010, when an exclusive limited edition for Waterstones was released by Vintage Classics (ISBN 9780099528982).\n\n\n== Reception ==\nUpon release, Norwegian Wood was generally well received. Globally, the work was received generally well with Complete Review saying on the consensus \"Almost (but not quite) all are very enthusiastic.\"\n\n\n== Film adaptation ==\n\nA film adaptation directed by Tran Anh Hung was released in Japan in 2010. The film stars Kenichi Matsuyama as Watanabe, Rinko Kikuchi as Naoko, and Kiko Mizuhara as Midori. It was presented at the 67th Venice International Film Festival. Jonny Greenwood wrote the score for the film.\nLocations used in the film include the Tonomine highlands, Mineyama highlands and Kasumi coast.\n\n\n== References ==\n\n\n== External links ==\nNorwegian Wood by Haruki Murakami, Reviewed by Ted Gioia"
+    }
+   ]
+  }
+ }
+}
