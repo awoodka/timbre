@@ -8,7 +8,8 @@ _env_file = Path(__file__).resolve().parent.parent.parent / ".env"
 
 class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://mediafingerprint:mediafingerprint@localhost:5432/mediafingerprint"
-    gemini_api_key: str = ""
+    gemini_api_key: str = ""  # free-text search and explanations
+    anthropic_api_key: str = ""  # Claude Haiku 5.5 profiles and scores for every work
     tmdb_api_key: str = ""  # The Movie Database — film/TV metadata + posters
     rawg_api_key: str = ""  # RAWG — video game metadata + covers
     # Enable TLS to Postgres. Off for local Docker; on for managed Postgres
