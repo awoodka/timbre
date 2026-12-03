@@ -113,6 +113,15 @@ def test_end_turn_with_valid_json_completes_the_work(analyze):
     assert raw["cost_usd"] == pytest.approx(2 * (5000 * 0.10 + 900 * 0.50) / 1e6)
 
 
+def test_emotion_labels_lose_markdown_and_the_paragraphs_keep_it(analyze):
+    marked = PROFILE | {"dominant_emotions": ["**grief**", "*dread*", "__moral awe__"]}
+    record, item, _, _ = analyze(message("end_turn", marked), message("end_turn", SCORES))
+    assert record.completed
+    assert stored(item)["profile"]["dominant_emotions"] == ["grief", "dread", "moral awe"]
+    assert "A **grief** that never lifts." in item.description
+    assert "Dominant emotions: grief, dread, moral awe\n" in item.description
+
+
 def test_requests_use_haiku_at_medium_effort_with_structured_output(analyze):
     _, _, client, _ = analyze(message("end_turn", PROFILE), message("end_turn", SCORES))
     for request, schema in zip(client.requests, (ea.PROFILE_SCHEMA, ea.SCORES_SCHEMA)):

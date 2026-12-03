@@ -12,6 +12,7 @@ import functools
 import hashlib
 import json
 import logging
+import re
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Literal
@@ -156,6 +157,9 @@ PIPELINE_VERSION = hashlib.sha256(json.dumps(
     [MODEL, EFFORT, CRAFT_HINTS, PROFILE_SYSTEM, PROFILE_SCHEMA, PROFILE_USER, SOURCE,
      NO_SOURCES, PROFILE_TEXT, SCORES_SYSTEM, SCORES_SCHEMA, SCORES_USER],
     sort_keys=True).encode()).hexdigest()[:12]
+
+# The prompt allows **bold** in the paragraphs, and Claude sometimes carries it into the labels.
+_EMPHASIS = re.compile(r"[*_]")
 
 # A bad key or a malformed request fails every work the same way, so it stops the caller.
 _CONFIG_ERRORS = (anthropic.AuthenticationError, anthropic.PermissionDeniedError,
@@ -351,7 +355,8 @@ def _scores_prompt(work: Work, profile: Profile) -> str:
 
 def _parse_profile(data: dict, n_sources: int) -> Profile:
     fields = {k: (data.get(k) or "").strip() for k in ("arc", "texture", "trajectory")}
-    emotions = tuple(e.strip() for e in data.get("dominant_emotions") or [] if e.strip())
+    labels = (_EMPHASIS.sub("", e).strip() for e in data.get("dominant_emotions") or [])
+    emotions = tuple(e for e in labels if e)
     if not all(fields.values()) or not emotions:
         raise _Failed("invalid_output", "profile", "empty field")
     valid_ids = {f"S{n}" for n in range(1, n_sources + 1)}
