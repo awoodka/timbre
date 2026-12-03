@@ -5,6 +5,7 @@ No network and no database: provider responses are served from captured fixtures
 
 import asyncio
 import json
+import re
 from pathlib import Path
 
 import httpx
@@ -276,8 +277,16 @@ def test_clean_markup_removes_anilist_markup_and_keeps_paragraphs():
 
 
 def _anilist(fixture: str):
+    """Serve a captured response. Like the API, it returns at most the page size the
+    query asks for."""
     data = json.loads((FIXTURES / fixture).read_text())
-    return data, lambda request: data
+
+    def handler(request: httpx.Request) -> dict:
+        per_page = int(re.search(r"Page\(perPage: (\d+)\)", json.loads(request.content)["query"]).group(1))
+        media = data["data"]["Page"]["media"][:per_page]
+        return {"data": {"Page": {"media": media}}}
+
+    return data, handler
 
 
 def _review_urls(data: dict, media_id: int) -> set[str]:
@@ -315,6 +324,13 @@ def test_anilist_matches_a_manga_author_across_romanizations(serve):
     assert found.metadata["ref"] == "anilist:30002"
     assert "Kentarou Miura" in found.metadata["creators"]
     assert all("Translator" not in c for c in found.metadata["creators"])
+
+
+def test_anilist_finds_a_first_season_that_later_seasons_push_down_the_results(serve):
+    _, handler = _anilist("anilist_natsumes_book_of_friends_anime_top10.json")
+    serve(handler)
+    found = asyncio.run(anime_manga.fetch_anime(Work("anime", "Natsume's Book of Friends", "Brain's Base", 2008)))
+    assert found.metadata["ref"] == "anilist:4081" and len(found.reviews) == 4
 
 
 def test_anilist_never_takes_a_spin_off_from_another_year_that_shares_only_the_title(serve):
