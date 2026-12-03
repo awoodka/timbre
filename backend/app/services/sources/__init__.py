@@ -32,11 +32,12 @@ MEDIA: dict[str, MediumSpec] = {
     "book": MediumSpec("book", ("novel", "novella", "book", "memoir", "short story",
                                 "short stories", "poem", "poetry", "play", "graphic novel"), book.fetch),
     "film": MediumSpec("film", ("film",), film.fetch),
-    "show": MediumSpec("TV show", ("television series", "tv series", "miniseries", "sitcom",
-                                   "web series", "television program", "television programme"), show.fetch),
+    "show": MediumSpec("TV show", ("television series", "tv series", "miniseries", "sitcom", "web series",
+                                   "drama series", "anthology series", "television program",
+                                   "television programme"), show.fetch),
     "anime": MediumSpec("anime series", ("anime", "manga", "light novel", "visual novel"), anime_manga.fetch_anime),
     "manga": MediumSpec("manga", ("manga", "manhwa"), anime_manga.fetch_manga),
-    "game": MediumSpec("video game", ("game",), game.fetch),
+    "game": MediumSpec("video game", ("game", "games"), game.fetch),
 }
 
 

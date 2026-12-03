@@ -1,0 +1,187 @@
+{
+ "search": {
+  "batchcomplete": true,
+  "continue": {
+   "gsroffset": 8,
+   "continue": "gsroffset||"
+  },
+  "query": {
+   "pages": [
+    {
+     "pageid": 45519,
+     "ns": 0,
+     "title": "Seven deadly sins",
+     "index": 6,
+     "description": "Set of vices in Christian theology",
+     "descriptionsource": "local",
+     "contentmodel": "wikitext",
+     "pagelanguage": "en",
+     "pagelanguagehtmlcode": "en",
+     "pagelanguagedir": "ltr",
+     "touched": "2026-12-02T21:00:04Z",
+     "lastrevid": 1386101538,
+     "length": 37362,
+     "fullurl": "https://en.wikipedia.org/wiki/Seven_deadly_sins",
+     "editurl": "https://en.wikipedia.org/w/index.php?title=Seven_deadly_sins&action=edit",
+     "canonicalurl": "https://en.wikipedia.org/wiki/Seven_deadly_sins"
+    },
+    {
+     "pageid": 206818,
+     "ns": 0,
+     "title": "Seven (1995 film)",
+     "index": 1,
+     "description": "1995 film by David Fincher",
+     "descriptionsource": "local",
+     "contentmodel": "wikitext",
+     "pagelanguage": "en",
+     "pagelanguagehtmlcode": "en",
+     "pagelanguagedir": "ltr",
+     "touched": "2026-12-02T21:00:06Z",
+     "lastrevid": 1389210265,
+     "length": 169613,
+     "fullurl": "https://en.wikipedia.org/wiki/Seven_(1995_film)",
+     "editurl": "https://en.wikipedia.org/w/index.php?title=Seven_(1995_film)&action=edit",
+     "canonicalurl": "https://en.wikipedia.org/wiki/Seven_(1995_film)"
+    },
+    {
+     "pageid": 18529618,
+     "ns": 0,
+     "title": "Se7en (disambiguation)",
+     "index": 5,
+     "description": "Topics referred to by the same term",
+     "descriptionsource": "local",
+     "contentmodel": "wikitext",
+     "pagelanguage": "en",
+     "pagelanguagehtmlcode": "en",
+     "pagelanguagedir": "ltr",
+     "touched": "2026-12-01T22:33:16Z",
+     "lastrevid": 1347951837,
+     "length": 724,
+     "fullurl": "https://en.wikipedia.org/wiki/Se7en_(disambiguation)",
+     "editurl": "https://en.wikipedia.org/w/index.php?title=Se7en_(disambiguation)&action=edit",
+     "canonicalurl": "https://en.wikipedia.org/wiki/Se7en_(disambiguation)"
+    },
+    {
+     "pageid": 39382704,
+     "ns": 0,
+     "title": "Solace (2015 film)",
+     "index": 2,
+     "description": "Film by Afonso Poyart",
+     "descriptionsource": "local",
+     "contentmodel": "wikitext",
+     "pagelanguage": "en",
+     "pagelanguagehtmlcode": "en",
+     "pagelanguagedir": "ltr",
+     "touched": "2026-12-02T21:01:15Z",
+     "lastrevid": 1369903887,
+     "length": 18741,
+     "fullurl": "https://en.wikipedia.org/wiki/Solace_(2015_film)",
+     "editurl": "https://en.wikipedia.org/w/index.php?title=Solace_(2015_film)&action=edit",
+     "canonicalurl": "https://en.wikipedia.org/wiki/Solace_(2015_film)"
+    },
+    {
+     "pageid": 53155823,
+     "ns": 0,
+     "title": "Standalone film",
+     "index": 8,
+     "description": "Film not dependent on any other file for plot devices",
+     "descriptionsource": "local",
+     "contentmodel": "wikitext",
+     "pagelanguage": "en",
+     "pagelanguagehtmlcode": "en",
+     "pagelanguagedir": "ltr",
+     "touched": "2026-12-02T01:18:10Z",
+     "lastrevid": 1381326417,
+     "length": 5458,
+     "fullurl": "https://en.wikipedia.org/wiki/Standalone_film",
+     "editurl": "https://en.wikipedia.org/w/index.php?title=Standalone_film&action=edit",
+     "canonicalurl": "https://en.wikipedia.org/wiki/Standalone_film"
+    },
+    {
+     "pageid": 53421686,
+     "ns": 0,
+     "title": "Night Hunter (2018 film)",
+     "index": 4,
+     "description": "2019 Canadian-American action thriller film",
+     "descriptionsource": "local",
+     "contentmodel": "wikitext",
+     "pagelanguage": "en",
+     "pagelanguagehtmlcode": "en",
+     "pagelanguagedir": "ltr",
+     "touched": "2026-11-27T16:50:49Z",
+     "lastrevid": 1359116369,
+     "length": 11952,
+     "fullurl": "https://en.wikipedia.org/wiki/Night_Hunter_(2018_film)",
+     "editurl": "https://en.wikipedia.org/w/index.php?title=Night_Hunter_(2018_film)&action=edit",
+     "canonicalurl": "https://en.wikipedia.org/wiki/Night_Hunter_(2018_film)"
+    },
+    {
+     "pageid": 70005705,
+     "ns": 0,
+     "title": "Windfall (2022 film)",
+     "index": 7,
+     "description": "2022 film by Charlie McDowell",
+     "descriptionsource": "local",
+     "contentmodel": "wikitext",
+     "pagelanguage": "en",
+     "pagelanguagehtmlcode": "en",
+     "pagelanguagedir": "ltr",
+     "touched": "2026-11-27T16:53:35Z",
+     "lastrevid": 1381903009,
+     "length": 7248,
+     "fullurl": "https://en.wikipedia.org/wiki/Windfall_(2022_film)",
+     "editurl": "https://en.wikipedia.org/w/index.php?title=Windfall_(2022_film)&action=edit",
+     "canonicalurl": "https://en.wikipedia.org/wiki/Windfall_(2022_film)"
+    },
+    {
+     "pageid": 80340741,
+     "ns": 0,
+     "title": "Psycho Killer (film)",
+     "index": 3,
+     "description": "2026 film by Gavin Polone",
+     "descriptionsource": "local",
+     "contentmodel": "wikitext",
+     "pagelanguage": "en",
+     "pagelanguagehtmlcode": "en",
+     "pagelanguagedir": "ltr",
+     "touched": "2026-12-02T01:24:23Z",
+     "lastrevid": 1385641888,
+     "length": 23160,
+     "fullurl": "https://en.wikipedia.org/wiki/Psycho_Killer_(film)",
+     "editurl": "https://en.wikipedia.org/w/index.php?title=Psycho_Killer_(film)&action=edit",
+     "canonicalurl": "https://en.wikipedia.org/wiki/Psycho_Killer_(film)"
+    }
+   ]
+  }
+ },
+ "lookup": {
+  "batchcomplete": true,
+  "query": {
+   "redirects": [
+    {
+     "from": "Se7en",
+     "to": "Seven (1995 film)"
+    }
+   ],
+   "pages": [
+    {
+     "pageid": 206818,
+     "ns": 0,
+     "title": "Seven (1995 film)",
+     "description": "1995 film by David Fincher",
+     "descriptionsource": "local",
+     "contentmodel": "wikitext",
+     "pagelanguage": "en",
+     "pagelanguagehtmlcode": "en",
+     "pagelanguagedir": "ltr",
+     "touched": "2026-12-02T21:00:06Z",
+     "lastrevid": 1389210265,
+     "length": 169613,
+     "fullurl": "https://en.wikipedia.org/wiki/Seven_(1995_film)",
+     "editurl": "https://en.wikipedia.org/w/index.php?title=Seven_(1995_film)&action=edit",
+     "canonicalurl": "https://en.wikipedia.org/wiki/Seven_(1995_film)"
+    }
+   ]
+  }
+ }
+}
