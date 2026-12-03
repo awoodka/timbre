@@ -1,6 +1,6 @@
 """Emotional bridge: an on-demand, user-facing explanation of why a work fits a
-user's taste — grounded in their emotionally-closest rated works. Reuses the same
-Gemini client as the analysis pipeline, but returns plain text (no schema)."""
+user's taste, grounded in their emotionally-closest rated works. One Gemini call that
+returns plain text (no schema)."""
 
 from google import genai
 from google.genai import types

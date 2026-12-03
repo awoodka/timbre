@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     # prod (behind the tunnel's TLS) so the cookie is never sent over plain http.
     cookie_secure: bool = False
     access_token_ttl_days: int = 30
-    # Daily allowances for the actions that call Gemini, now that anyone can sign up
+    # Daily allowances for the actions that call Claude or Gemini, now that anyone can sign up
     # (see services/quota.py). Days are UTC.
     daily_new_works_per_user: int = 5
     daily_explanations_per_user: int = 20
