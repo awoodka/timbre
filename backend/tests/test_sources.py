@@ -230,6 +230,14 @@ def test_keep_sections_keeps_criticism_and_themes_and_drops_the_rest():
                       "Wikipedia: Reception", "Wikipedia: Japan"]
 
 
+def test_keep_sections_keeps_reception_named_with_release_or_awards_and_drops_writing_history():
+    extract = "\n\n".join(f"== {h} ==\n{_paragraph(h)}" for h in (
+        "Writing", "Release and reception", "Critical reception and awards", "Box office analysis",
+        "Opening theme music"))
+    labels = [t.label for t in _keep_sections(f"Lead.\n\n{extract}", WIKI + "Rebecca_(novel)")]
+    assert labels == ["Wikipedia: Release and reception", "Wikipedia: Critical reception and awards"]
+
+
 def test_keep_sections_links_each_section_and_stays_within_the_cap():
     huge = f"Lead.\n\n== Themes ==\n{_paragraph('themes', 400)}\n\n== Reception ==\n{_paragraph('reception', 400)}"
     texts = _keep_sections(huge, WIKI + "The_Road")

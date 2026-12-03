@@ -19,12 +19,14 @@ from app.services.sources._common import (
 API = "https://en.wikipedia.org/w/api.php"
 _THROTTLE = Throttle(1.0)
 
-# Kept sections in the order they fill WIKIPEDIA_CHARS.
+# Kept sections in the order they fill WIKIPEDIA_CHARS. 'Writing' is not among them:
+# under that heading Wikipedia tells how the script or book was written.
 _PRIORITY = (
-    re.compile(r"theme|style|analys|interpret|tone|symbol|motif|writing|genre", re.I),
-    re.compile(r"recep|critic|review|response|reaction", re.I),
+    re.compile(r"theme|style|analys|interpret|tone|symbol|motif|genre", re.I),
+    re.compile(r"recep|critic|reviews|response|reaction", re.I),
     re.compile(r"legacy|influence|impact|cultural|retrospect", re.I),
 )
+_RECEPTION = _PRIORITY[1]
 _DROP = re.compile(
     r"accolade|award|nominat|box office|sales|commercial|release|home media|merchandis|"
     r"soundtrack|music|cast|production|development|plot|synopsis|summary|character|"
@@ -155,7 +157,7 @@ def _lead_names(extract: str, work: Work, wiki_words: tuple[str, ...]) -> bool:
 
 
 def _priority(heading: str) -> int | None:
-    if _DROP.search(heading):
+    if _DROP.search(heading) and not _RECEPTION.search(heading):
         return None
     return next((i for i, p in enumerate(_PRIORITY) if p.search(heading)), -1)
 
@@ -164,8 +166,9 @@ def _keep_sections(extract: str, page_url: str) -> tuple[HumanText, ...]:
     """One HumanText per kept section, filling WIKIPEDIA_CHARS in priority order.
 
     A section is kept when its heading names criticism, themes, style or legacy and
-    nothing in _DROP. A heading that names neither (a country, a year) inherits its
-    parent's verdict, so 'Reception > Japan' is kept and 'Box office > Japan' is not.
+    nothing in _DROP, or when it names criticism at all ('Release and reception'). A
+    heading that names neither (a country, a year) inherits its parent's verdict, so
+    'Reception > Japan' is kept and 'Box office > Japan' is not.
     """
     sections, verdicts = [], {}
     parts = _HEADING.split(extract)
