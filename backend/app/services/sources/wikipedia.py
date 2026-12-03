@@ -42,6 +42,7 @@ class Candidate:
     title: str
     description: str
     url: str
+    redirect: str = ""  # the redirect title the search matched, as '1984 (book)' for 'Nineteen Eighty-Four'
 
 
 async def fetch(work: Work, noun: str, wiki_words: tuple[str, ...],
@@ -51,10 +52,11 @@ async def fetch(work: Work, noun: str, wiki_words: tuple[str, ...],
     async with httpx.AsyncClient(timeout=20, headers={"User-Agent": USER_AGENT}) as client:
         found = await _query(client, {
             "generator": "search", "gsrsearch": f"{work.title} {noun}", "gsrlimit": 8,
-            "prop": "description|info", "inprop": "url",
+            "gsrprop": "redirecttitle", "prop": "description|info", "inprop": "url",
         })
         pages = sorted(found.get("pages", []), key=lambda p: p.get("index", 0))
-        cands = [Candidate(p["title"], p.get("description", ""), p.get("fullurl", ""))
+        cands = [Candidate(p["title"], p.get("description", ""), p.get("fullurl", ""),
+                           p.get("redirecttitle", ""))
                  for p in pages if "missing" not in p]
         page = _pick_article(cands, titles, work, wiki_words)
         if page is None:
@@ -75,16 +77,6 @@ async def _query(client: httpx.AsyncClient, params: dict) -> dict:
     return data.get("query", {})
 
 
-def _variants(title: str) -> set[str]:
-    """A title and, when it has a subtitle, its main title: 'Clannad: After Story' gives
-    'clannad after story' and 'clannad'."""
-    out = {normalize_title(title)}
-    main = _SUBTITLE.split(title, maxsplit=1)[0]
-    if main != title:
-        out.add(normalize_title(main))
-    return out - {""}
-
-
 def _has_word(text: str, words: tuple[str, ...]) -> bool:
     return any(re.search(rf"\b{re.escape(w)}\b", text) for w in words)
 
@@ -96,36 +88,42 @@ def _surname(creator: str) -> str:
 
 def _pick_article(cands: list[Candidate], titles: tuple[str, ...], work: Work,
                   wiki_words: tuple[str, ...]) -> Candidate | None:
-    """The candidate about this work. A page qualifies when its title is the work's
-    title (or one is the other's main title before a subtitle) and its short
-    description or title parenthetical names this medium. A page with no short
+    """The candidate about this work. A page qualifies when its title, or the redirect
+    title the search matched, is the work's title or has the work's title as its main
+    title before a subtitle ('Anohana: The Flower We Saw That Day' for 'Anohana'), and
+    its short description or that title's parenthetical names this medium. The reverse
+    does not qualify: 'Clannad' is not 'Clannad: After Story'. A page with no short
     description qualifies only on an exact title; fetch then checks its lead."""
     wanted = {normalize_title(t) for t in titles if t} - {""}
-    wanted_main = set().union(*(_variants(t) for t in titles if t)) - wanted
-    surname = _surname(work.creator)
     best, best_score = None, 0.0
     for rank, c in enumerate(cands):
-        m = _PAREN.match(c.title)
-        base, paren = (m.group(1), m.group(2)) if m else (c.title, "")
-        base_variants = _variants(base)
-        if normalize_title(base) in wanted:
-            title_score = 3
-        elif base_variants & (wanted | wanted_main):
-            title_score = 2
-        else:
-            continue
-        evidence = f"{c.description} {paren}".lower().strip()
-        if evidence and not _has_word(evidence, wiki_words):
-            continue
-        if not evidence and title_score < 3:
-            continue
-        score = (title_score + 4 * bool(evidence)
-                 + 2 * bool(work.year and str(work.year) in evidence)
-                 + 2 * bool(surname and _has_word(normalize_title(evidence), (surname,)))
-                 - 0.1 * rank)
+        score = max(_score(name, c.description, wanted, work, wiki_words)
+                    for name in (c.title, c.redirect) if name) - 0.1 * rank
         if score > best_score:
             best, best_score = c, score
     return best
+
+
+def _score(name: str, description: str, wanted: set[str], work: Work,
+           wiki_words: tuple[str, ...]) -> float:
+    """How surely a page known by `name` is this work; 0 when it does not qualify."""
+    m = _PAREN.match(name)
+    base, paren = (m.group(1), m.group(2)) if m else (name, "")
+    if normalize_title(base) in wanted:
+        title_score = 3
+    elif normalize_title(_SUBTITLE.split(base, maxsplit=1)[0]) in wanted:
+        title_score = 2
+    else:
+        return 0
+    evidence = f"{description} {paren}".lower().strip()
+    if evidence and not _has_word(evidence, wiki_words):
+        return 0
+    if not evidence and title_score < 3:
+        return 0
+    surname = _surname(work.creator)
+    return (title_score + 4 * bool(evidence)
+            + 2 * bool(work.year and str(work.year) in evidence)
+            + 2 * bool(surname and _has_word(normalize_title(evidence), (surname,))))
 
 
 def _lead_names(extract: str, work: Work, wiki_words: tuple[str, ...]) -> bool:

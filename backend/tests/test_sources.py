@@ -80,6 +80,55 @@ def test_a_page_without_a_short_description_needs_an_exact_title():
     assert _pick(Work("anime", "Haibane Renmei: Charcoal Feathers", "Radix", 2002), [bare]) is None
 
 
+def test_a_subtitled_work_never_gets_a_sibling_with_another_subtitle():
+    totk = Candidate("The Legend of Zelda: Tears of the Kingdom", "2023 video game",
+                     WIKI + "The_Legend_of_Zelda:_Tears_of_the_Kingdom")
+    assert _pick(Work("game", "The Legend of Zelda: Breath of the Wild", "Nintendo", 2017), [totk]) is None
+
+
+def _wikipedia(fixture: str):
+    """Serve a captured search and extract. Like the API, the search names the redirect
+    title it matched only when asked to."""
+    data = json.loads((FIXTURES / fixture).read_text())
+    search = data["search"]
+    unasked = {**search, "query": {"pages": [{k: v for k, v in p.items() if k != "redirecttitle"}
+                                             for p in search["query"]["pages"]]}}
+
+    def handler(request: httpx.Request) -> dict:
+        params = request.url.params
+        if "generator" not in params:
+            return data["extract"]
+        return search if params.get("gsrprop") == "redirecttitle" else unasked
+
+    return handler
+
+
+def _fetch_article(work: Work, provider_titles: tuple[str, ...] = ()):
+    spec = MEDIA[work.medium]
+    return asyncio.run(wikipedia.fetch(work, spec.noun, spec.wiki_words, (work.title, *provider_titles)))
+
+
+def test_a_work_whose_title_is_a_redirect_gets_the_article_it_redirects_to(serve):
+    serve(_wikipedia("wikipedia_1984.json"))
+    article, texts = _fetch_article(Work("book", "1984", "George Orwell", 1949))
+    assert article == "Nineteen Eighty-Four"
+    assert texts
+
+
+def test_a_sequel_never_gets_the_page_of_the_work_it_follows(serve):
+    serve(_wikipedia("wikipedia_clannad_after_story.json"))
+    anilist_titles = ("Clannad: After Story", "CLANNAD: After Story")
+    work = Work("anime", "Clannad: After Story", "Kyoto Animation", 2008)
+    assert _fetch_article(work, anilist_titles) == (None, ())
+
+
+def test_an_article_with_one_short_reception_section_gives_just_that(serve):
+    serve(_wikipedia("wikipedia_norwegian_wood.json"))
+    article, texts = _fetch_article(Work("book", "Norwegian Wood", "Haruki Murakami", 1987))
+    assert article == "Norwegian Wood (novel)"
+    assert [t.label for t in texts] == ["Wikipedia: Reception"]
+
+
 def _paragraph(topic: str, n: int = 4) -> str:
     return " ".join(f"Critics wrote about the {topic} of the work at some length, sentence {i}." for i in range(n))
 
