@@ -21,8 +21,6 @@ def _norm(s: str) -> str:
 
 
 async def fetch(work: Work) -> Found:
-    """RAWG metadata (no reviews). Best effort: errors give Found({}), since a missing
-    synopsis or cover doesn't make the fingerprint worse."""
     title = work.title
     key = settings.rawg_api_key
     if not key:

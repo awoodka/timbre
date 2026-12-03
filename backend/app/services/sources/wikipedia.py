@@ -1,10 +1,3 @@
-"""Wikipedia: the critical text every medium shares.
-
-Finds the work's English article (not its adaptation, author, sequel or namesake) and
-keeps the sections where people wrote about how it lands: themes, style, reception,
-legacy. Plot, production, sales and awards are dropped.
-"""
-
 import re
 from dataclasses import dataclass
 from urllib.parse import quote
@@ -19,8 +12,6 @@ from app.services.sources._common import (
 API = "https://en.wikipedia.org/w/api.php"
 _THROTTLE = Throttle(1.0)
 
-# Kept sections in the order they fill WIKIPEDIA_CHARS. 'Writing' is not among them:
-# under that heading Wikipedia tells how the script or book was written.
 _PRIORITY = (
     re.compile(r"theme|style|analys|interpret|tone|symbol|motif|genre", re.I),
     re.compile(r"recep|critic|reviews|response|reaction", re.I),
@@ -37,8 +28,6 @@ _DROP = re.compile(
 )
 _HEADING = re.compile(r"^(={2,6})\s*(.+?)\s*\1\s*$", re.M)
 _PAREN = re.compile(r"^(.*?)\s*\(([^()]*)\)\s*$")
-# A title parenthetical naming one of these is a page about something that comes with the
-# work, not the work: 'Spider-Man: Into the Spider-Verse (soundtrack)'.
 _NOT_THE_WORK = re.compile(r"\b(?:soundtrack|album|song|franchise|character)\b", re.I)
 _YEAR = re.compile(r"\b\d{4}\b")
 _SUBTITLE = re.compile(r"\s*(?::|\s-\s|\s–\s)\s*")
@@ -49,13 +38,11 @@ class Candidate:
     title: str
     description: str
     url: str
-    redirect: str = ""  # the redirect title the search matched, as '1984 (book)' for 'Nineteen Eighty-Four'
+    redirect: str = ""
 
 
 async def fetch(work: Work, noun: str, wiki_words: tuple[str, ...],
                 titles: tuple[str, ...]) -> tuple[str | None, tuple[HumanText, ...]]:
-    """The chosen article's title and its reception, themes and style sections, within
-    WIKIPEDIA_CHARS. (None, ()) when no article matches. Raises SourceUnavailable."""
     async with httpx.AsyncClient(timeout=20, headers={"User-Agent": USER_AGENT}) as client:
         found = await _query(client, {
             "generator": "search", "gsrsearch": f"{work.title} {noun}", "gsrlimit": 8,
@@ -86,9 +73,6 @@ async def _query(client: httpx.AsyncClient, params: dict) -> dict:
 
 
 async def _lookup(client: httpx.AsyncClient, titles: tuple[str, ...]) -> list[Candidate]:
-    """The pages the work's own titles lead to, through a redirect where there is one
-    ('Se7en' to 'Seven (1995 film)'). For works whose search results are crowded with
-    their seasons, episodes or remakes."""
     found = await _query(client, {
         "titles": "|".join(dict.fromkeys(t for t in titles if t)), "redirects": 1,
         "prop": "description|info", "inprop": "url",
@@ -109,12 +93,6 @@ def _surname(creator: str) -> str:
 
 def _pick_article(cands: list[Candidate], titles: tuple[str, ...], work: Work,
                   wiki_words: tuple[str, ...]) -> Candidate | None:
-    """The candidate about this work. A page qualifies when its title, or the redirect
-    title the search matched, is the work's title or has the work's title as its main
-    title before a subtitle ('Anohana: The Flower We Saw That Day' for 'Anohana'), and
-    its short description or that title's parenthetical names this medium. The reverse
-    does not qualify: 'Clannad' is not 'Clannad: After Story'. A page with no short
-    description qualifies only on an exact title; fetch then checks its lead."""
     wanted = {normalize_title(t) for t in titles if t} - {""}
     best, best_score = None, 0.0
     for rank, c in enumerate(cands):
@@ -127,7 +105,6 @@ def _pick_article(cands: list[Candidate], titles: tuple[str, ...], work: Work,
 
 def _score(name: str, description: str, wanted: set[str], work: Work,
            wiki_words: tuple[str, ...]) -> float:
-    """How surely a page known by `name` is this work; 0 when it does not qualify."""
     m = _PAREN.match(name)
     base, paren = (m.group(1), m.group(2)) if m else (name, "")
     year = _YEAR.search(paren)
@@ -164,15 +141,6 @@ def _priority(heading: str) -> int | None:
 
 
 def _keep_sections(extract: str, page_url: str) -> tuple[HumanText, ...]:
-    """One HumanText per kept section, filling WIKIPEDIA_CHARS in priority order.
-
-    A section is kept when its heading names criticism, themes, style or legacy and
-    nothing in _DROP, or when it names criticism at all ('Release and reception'). A
-    heading that names neither (a country, a year) inherits its parent's verdict, so
-    'Reception > Japan' is kept and 'Box office > Japan' is not. Under reception, a
-    heading that names a release ('Original release', 'Windows release') is the
-    reviews of that release, so it inherits too.
-    """
     sections, verdicts = [], {}
     parts = _HEADING.split(extract)
     for i in range(1, len(parts) - 2, 3):

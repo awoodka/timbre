@@ -1,8 +1,3 @@
-"""Which article and which AniList entry a work gets, and how their text is shaped.
-
-No network and no database: provider responses are served from captured fixtures.
-"""
-
 import asyncio
 import json
 import re
@@ -22,7 +17,6 @@ WIKI = "https://en.wikipedia.org/wiki/"
 
 @pytest.fixture
 def serve(monkeypatch):
-    """Route every httpx request to `handler(request) -> dict` and drop the pacing."""
     real_client = httpx.AsyncClient
 
     def install(handler):
@@ -89,9 +83,6 @@ def test_a_subtitled_work_never_gets_a_sibling_with_another_subtitle():
 
 
 def _wikipedia(fixture: str):
-    """Serve a captured search, title lookup and extract. Like the API, the search names
-    the redirect title it matched only when asked to. A fixture without an extract
-    serves an empty one."""
     data = json.loads((FIXTURES / fixture).read_text())
     search = data["search"]
     unasked = {**search, "query": {"pages": [{k: v for k, v in p.items() if k != "redirecttitle"}
@@ -285,8 +276,6 @@ def test_clean_markup_removes_anilist_markup_and_keeps_paragraphs():
 
 
 def _anilist(fixture: str):
-    """Serve a captured response. Like the API, it returns at most the page size the
-    query asks for."""
     data = json.loads((FIXTURES / fixture).read_text())
 
     def handler(request: httpx.Request) -> dict:
@@ -355,8 +344,6 @@ def test_anilist_returns_nothing_when_no_candidate_matches(serve):
     assert found.metadata == {} and found.reviews == ()
 
 
-# Shaped like TMDB's /search/movie and /movie/{id} responses, cut to the fields the code
-# reads. Popularity is illustrative: the sequels outrank the 2021 film, as they do on TMDB.
 DUNE_SEARCH = [
     {"id": 1170608, "title": "Dune: Part Three", "release_date": "2026-12-15", "popularity": 310.2},
     {"id": 693134, "title": "Dune: Part Two", "release_date": "2024-02-27", "popularity": 160.7},

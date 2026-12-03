@@ -1,13 +1,3 @@
-"""Turns a MediaItem into a stored emotional fingerprint, with Claude Haiku 5.5.
-
-analyze_item is the only way to analyze a work: it gathers what people wrote about it,
-asks Claude for a profile, asks again for scores on that profile alone, and writes the
-outcome, completed or failed, to the row. Model, effort, prompts and schemas are code
-constants rather than settings: vectors are only comparable inside one scorer
-(embeddings.py centres them on the corpus mean), so the API server and the seed script
-must not drift apart through the environment.
-"""
-
 import functools
 import hashlib
 import json
@@ -28,12 +18,13 @@ from app.services.sources import MEDIA, Dossier, SourceUnavailable, Work, gather
 
 logger = logging.getLogger(__name__)
 
+# Constants, not settings: the API server and seed.py must score with the same model and
+# prompts, or one catalogue holds vectors from two scorers.
 MODEL = "claude-haiku-5-5"
 EFFORT = "medium"
-# A ceiling against runaway generation, not a length target. Adaptive thinking and the
-# answer share it, and a response that reaches it is thrown away, never stored.
+# Adaptive thinking and the answer share it.
 MAX_TOKENS = 8_000
-PRICE_USD_PER_MTOK = (0.10, 0.50)  # input, output, for prompts up to 100K tokens
+PRICE_USD_PER_MTOK = (0.10, 0.50)
 
 _AUDIOVISUAL = (
     "This medium's craft shapes the feeling: account for how cinematography, color, "
@@ -109,8 +100,6 @@ SOURCE = '<source id="S{n}" kind="{kind}" from="{label}">\n{text}\n</source>'
 NO_SOURCES = ("(No human-written sources were found for this work. Rely on the metadata "
               "and your own knowledge of it.)")
 
-# What the scorer reads and what `description` stores. The same shape the Gemini-era
-# profiles had, so the frontend renders it unchanged.
 PROFILE_TEXT = "{texture}\n\n{trajectory}\n\nDominant emotions: {emotions}\nArc & resolution: {arc}"
 
 _DIMENSIONS_TEXT = "\n".join(
@@ -151,17 +140,13 @@ SCORES_SCHEMA = {
 
 SCORES_USER = "{header}\n\nEmotional profile:\n---\n{profile}\n---"
 
-# Derived, never bumped by hand: any edit to what Claude is asked, or how, gives a new
-# version, and `seed --analyze` redoes every work an older version produced.
 PIPELINE_VERSION = hashlib.sha256(json.dumps(
     [MODEL, EFFORT, CRAFT_HINTS, PROFILE_SYSTEM, PROFILE_SCHEMA, PROFILE_USER, SOURCE,
      NO_SOURCES, PROFILE_TEXT, SCORES_SYSTEM, SCORES_SCHEMA, SCORES_USER],
     sort_keys=True).encode()).hexdigest()[:12]
 
-# The prompt allows **bold** in the paragraphs, and Claude sometimes carries it into the labels.
 _EMPHASIS = re.compile(r"[*_]")
 
-# A bad key or a malformed request fails every work the same way, so it stops the caller.
 _CONFIG_ERRORS = (anthropic.AuthenticationError, anthropic.PermissionDeniedError,
                   anthropic.BadRequestError, anthropic.NotFoundError)
 
@@ -189,7 +174,7 @@ class CallRecord:
     message_id: str
     stop_reason: str
     input_tokens: int
-    output_tokens: int  # includes thinking
+    output_tokens: int
     thinking_tokens: int | None
 
     @property
@@ -199,15 +184,11 @@ class CallRecord:
 
 @dataclass(frozen=True)
 class AnalysisRecord:
-    """The outcome of one analysis attempt, serialized as-is into MediaItem.raw_response.
-
-    Completed means profile and scores are set and every call ended with end_turn."""
-
     pipeline: str
     medium: str
     status: Literal["completed", "failed"]
-    failure: dict | None  # {"reason": FailureReason, "step": "profile" | "scores" | provider, "detail"}
-    sources: dict | None  # Dossier.provenance(); None if gathering failed
+    failure: dict | None
+    sources: dict | None
     profile: Profile | None
     scores: dict[str, float] | None
     calls: tuple[CallRecord, ...]
@@ -240,12 +221,6 @@ class _Failed(Exception):
 
 
 async def analyze_item(session: AsyncSession, item: MediaItem) -> AnalysisRecord:
-    """Analyze one work and commit the outcome to its row. A work-level failure is a
-    record, not an exception. On success it sets description, emotion_breakdown, a
-    provisional emotion_vector (the caller re-standardizes the corpus), the cover when
-    the row has none, raw_response and status "completed". On failure it sets status
-    "failed" and raw_response and leaves any earlier fingerprint in place. Re-raises
-    Claude errors that mean a bad key or request, after recording them."""
     calls: list[CallRecord] = []
     dossier = profile = None
     try:
@@ -276,8 +251,6 @@ async def analyze_item(session: AsyncSession, item: MediaItem) -> AnalysisRecord
 
 
 def needs_analysis(item: MediaItem) -> bool:
-    """Pending, failed, or completed by a pipeline other than this one (every
-    Gemini-era row included)."""
     if item.analysis_status != "completed":
         return True
     try:
@@ -288,14 +261,10 @@ def needs_analysis(item: MediaItem) -> bool:
 
 @functools.cache
 def _client() -> anthropic.AsyncAnthropic:
-    """Built on first use, so the API server and the tests import this module without a key."""
     return anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key or None, max_retries=4, timeout=300)
 
 
 async def _ask(step: Step, system: str, user: str, schema: dict, calls: list[CallRecord]) -> dict:
-    """The one place a Claude response is accepted: only a complete answer (end_turn)
-    gets through. Records the call's usage before judging it, so a rejected call is
-    still counted."""
     try:
         resp = await _client().messages.create(
             model=MODEL,
@@ -379,7 +348,6 @@ def _record(item, dossier, profile, scores, calls, failure) -> AnalysisRecord:
 
 
 def _apply(item: MediaItem, record: AnalysisRecord) -> None:
-    """The only writer of a work's analysis fields."""
     item.raw_response = record.to_json()
     item.analysis_status = record.status
     if not record.completed:
