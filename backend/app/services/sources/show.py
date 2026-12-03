@@ -1,9 +1,8 @@
 """TV-show metadata and user reviews: TMDB TV API (requires a free TMDB_API_KEY).
 
 Mirrors film.py. Disambiguates reboots and international versions (e.g. The Office
-US/UK, Battlestar Galactica 1978/2004) by matching the showrunner in `created_by`
-against the stored creator. `created_by` is in /tv/{id} details, which also carry the
-reviews when asked.
+US/UK, Battlestar Galactica 1978/2004) by the work's year and then the showrunner in
+`created_by`, which is in /tv/{id} details. Those also carry the reviews when asked.
 """
 
 import logging
@@ -11,7 +10,9 @@ import logging
 import httpx
 
 from app.config import settings
-from app.services.sources._common import USER_AGENT, Found, Work, get_json, tmdb_reviews
+from app.services.sources._common import (
+    USER_AGENT, Found, Work, get_json, near_year, tmdb_reviews,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -45,8 +46,8 @@ async def fetch(work: Work) -> Found:
             logger.info(f"TMDB: no TV results for '{work.title}'")
             return Found({})
 
-        # Pick by showrunner match; else most popular.
-        candidates = sorted(results, key=lambda r: -r.get("popularity", 0))[: 5 if work.creator else 1]
+        candidates = sorted(results, key=lambda r: (not near_year(work.year, r.get("first_air_date")),
+                                                    -r.get("popularity", 0)))[: 5 if work.creator else 1]
         first = chosen = None
         for cand in candidates:
             d = await get_json(client, "GET", f"{TMDB}/tv/{cand['id']}", provider="tmdb",

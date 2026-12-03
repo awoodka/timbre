@@ -1,8 +1,9 @@
 """Film metadata and user reviews: TMDB (requires a free TMDB_API_KEY).
 
-Disambiguates remakes (e.g. Solaris 1972 vs 2002) by matching the director against
-the stored creator, since the most popular result is often the wrong version. Each
-candidate's details come with its credits and reviews in the same request.
+Disambiguates remakes and sequels (Solaris 1972 vs 2002, Dune 2021 vs Dune: Part Three)
+by the work's year and then the director, since the most popular result is often the
+wrong version. Each candidate's details come with its credits and reviews in the same
+request.
 """
 
 import logging
@@ -10,7 +11,9 @@ import logging
 import httpx
 
 from app.config import settings
-from app.services.sources._common import USER_AGENT, Found, Work, get_json, tmdb_reviews
+from app.services.sources._common import (
+    USER_AGENT, Found, Work, get_json, near_year, tmdb_reviews,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -45,8 +48,8 @@ async def fetch(work: Work) -> Found:
             logger.info(f"TMDB: no results for '{work.title}'")
             return Found({})
 
-        # Disambiguate by director (handles remakes); else most popular.
-        candidates = sorted(results, key=lambda r: -r.get("popularity", 0))[: 5 if work.creator else 1]
+        candidates = sorted(results, key=lambda r: (not near_year(work.year, r.get("release_date")),
+                                                    -r.get("popularity", 0)))[: 5 if work.creator else 1]
         first = chosen = None
         for cand in candidates:
             d = await get_json(client, "GET", f"{TMDB}/movie/{cand['id']}", provider="tmdb",

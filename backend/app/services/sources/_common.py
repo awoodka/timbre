@@ -219,6 +219,13 @@ def clip(text: str, cap: int) -> str:
     return text[:cut].rstrip()
 
 
+def near_year(year: int | None, date: str | None) -> bool:
+    """Whether `date` (an ISO date or a bare year) is within a year of `year`. Providers
+    rank by it first: a remake or sequel is often more popular than the work itself."""
+    y = (date or "")[:4]
+    return bool(year and y.isdigit() and abs(int(y) - year) <= 1)
+
+
 def normalize_title(s: str) -> str:
     """Lowercase, accents and apostrophes dropped, other punctuation to spaces."""
     s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode()
