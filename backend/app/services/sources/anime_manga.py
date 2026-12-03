@@ -1,83 +1,121 @@
-"""Anime & manga metadata source: Jikan (MyAnimeList API v4 — free, no key).
+"""Anime and manga: AniList GraphQL (no key).
 
-One module, two fetchers (anime / manga). Mirrors book.py's return shape. Titles
-are stored as `title_english` when available so the manga and anime of the same
-work share a title (enabling manga↔anime cross-media pairs).
+One query returns up to five candidates with their metadata and top-rated user reviews,
+so the reviews always belong to the work the metadata matched. Titles are stored as
+the English title when there is one, so a manga and its anime share a title.
 """
 
-import asyncio
-import logging
+import re
 
 import httpx
 
-logger = logging.getLogger(__name__)
+from app.services.sources._common import (
+    REVIEW_CHARS, REVIEWS_PER_WORK, USER_AGENT, Found, HumanText, SourceUnavailable,
+    Throttle, Work, clean_markup, get_json, normalize_title, same_name,
+)
 
-JIKAN = "https://api.jikan.moe/v4"
+ANILIST = "https://graphql.anilist.co"
+# AniList's limit is 90 requests a minute, degraded to 30 at the time of writing.
+_THROTTLE = Throttle(2.1)
 
+QUERY = """query ($search: String, $type: MediaType) {
+  Page(perPage: 5) {
+    media(search: $search, type: $type, sort: SEARCH_MATCH) {
+      id siteUrl format startDate { year }
+      title { english romaji } synonyms
+      description(asHtml: false) genres averageScore coverImage { extraLarge }
+      studios(isMain: true) { nodes { name } }
+      staff(perPage: 6, sort: RELEVANCE) { edges { role node { name { full } } } }
+      reviews(sort: RATING_DESC, perPage: 4) { nodes { body(asHtml: false) score siteUrl user { name } } }
+    }
+  }
+}"""
 
-def _norm(s: str) -> str:
-    return (s or "").strip().lower()
-
-
-def _pick(results: list, title: str, prefer_types: set):
-    """Choose the best match: exact-title, then preferred type, then top score."""
-    if not results:
-        return None
-    t = _norm(title)
-    exact = [r for r in results if _norm(r.get("title_english")) == t or _norm(r.get("title")) == t]
-    pool = exact or results
-    typed = [r for r in pool if r.get("type") in prefer_types]
-    pool = typed or pool
-    return max(pool, key=lambda r: r.get("score") or -1)
-
-
-async def _search(client: httpx.AsyncClient, kind: str, title: str) -> list:
-    params = {"q": title, "limit": 8}
-    r = await client.get(f"{JIKAN}/{kind}", params=params)
-    if r.status_code == 429:  # rate limited — brief backoff, one retry
-        await asyncio.sleep(1.5)
-        r = await client.get(f"{JIKAN}/{kind}", params=params)
-    r.raise_for_status()
-    return r.json().get("data", [])
+_FORMATS = {"ANIME": {"TV", "TV_SHORT", "ONA"}, "MANGA": {"MANGA", "ONE_SHOT"}}
+# 'Story & Art (vols 1-41)' and 'Original Story' are authors; 'Touch-up Art & Lettering' is not.
+_AUTHOR_ROLE = re.compile(r"(original )?(story|art|creator)\b", re.I)
 
 
-def _to_metadata(r: dict, creators: list) -> dict:
-    img = (r.get("images") or {}).get("jpg", {}).get("large_image_url") or ""
-    date = (r.get("aired") or r.get("published") or {}).get("prop", {}).get("from", {}).get("year")
+async def fetch_anime(work: Work) -> Found:
+    return await _fetch(work, "ANIME")
+
+
+async def fetch_manga(work: Work) -> Found:
+    return await _fetch(work, "MANGA")
+
+
+async def _fetch(work: Work, kind: str) -> Found:
+    async with httpx.AsyncClient(timeout=20, headers={"User-Agent": USER_AGENT}) as client:
+        data = await get_json(client, "POST", ANILIST, provider="anilist", throttle=_THROTTLE,
+                              json={"query": QUERY, "variables": {"search": work.title, "type": kind}})
+    page = (data.get("data") or {}).get("Page")
+    if page is None:
+        raise SourceUnavailable("anilist", f"no data: {data.get('errors')}")
+    m = _pick(page["media"], work, kind)
+    if m is None:
+        return Found({})
+    return Found(_metadata(m, kind), _reviews(m))
+
+
+def _titles(m: dict) -> list[str]:
+    return [t for t in (m["title"].get("english"), m["title"].get("romaji"), *(m.get("synonyms") or [])) if t]
+
+
+def _creators(m: dict, kind: str) -> list[str]:
+    if kind == "ANIME":
+        return [n["name"] for n in m["studios"]["nodes"]]
+    return [e["node"]["name"]["full"] for e in m["staff"]["edges"] if _AUTHOR_ROLE.match(e["role"])]
+
+
+def _strip_year(title: str) -> str:
+    """'Hunter x Hunter (2011)' is the 2011 'Hunter x Hunter'."""
+    words = normalize_title(title).split()
+    return " ".join(words[:-1]) if len(words) > 1 and words[-1].isdigit() and len(words[-1]) == 4 else " ".join(words)
+
+
+def _pick(media: list[dict], work: Work, kind: str) -> dict | None:
+    """The candidate that is this work. Only candidates whose title or creator (main
+    studio for anime, Story/Art staff for manga) matches qualify; among them, exact title
+    3, creator 2, start year 2 (off by one 1), a series format 1. Ties keep AniList's
+    search order."""
+    wanted = normalize_title(work.title)
+    best, best_score = None, 0
+    for m in media:
+        title = any(_strip_year(t) == wanted for t in _titles(m))
+        creator = any(same_name(c, work.creator) for c in _creators(m, kind))
+        if not (title or creator):
+            continue
+        year = (m.get("startDate") or {}).get("year")
+        score = (3 * title + 2 * creator
+                 + (2 if work.year and year == work.year else 1 if work.year and year and abs(year - work.year) == 1 else 0)
+                 + (m.get("format") in _FORMATS[kind]))
+        if score > best_score:
+            best, best_score = m, score
+    return best
+
+
+def _metadata(m: dict, kind: str) -> dict:
+    titles = _titles(m)
     return {
-        "title": r.get("title_english") or r.get("title", ""),
-        "creators": creators,
-        "description": r.get("synopsis") or "",
-        "categories": [g["name"] for g in r.get("genres", [])],
-        "average_rating": r.get("score"),
-        "published_date": str(date or ""),
-        "cover_image_url": img,
+        "title": titles[0] if titles else "",
+        "creators": _creators(m, kind),
+        "description": clean_markup(m.get("description") or ""),
+        "categories": m.get("genres") or [],
+        "average_rating": m["averageScore"] / 10 if m.get("averageScore") is not None else None,
+        "published_date": str((m.get("startDate") or {}).get("year") or ""),
+        "cover_image_url": (m.get("coverImage") or {}).get("extraLarge") or "",
+        "ref": f"anilist:{m['id']}",
+        "aliases": titles[1:],
     }
 
 
-async def fetch_anime(title: str, creator: str) -> dict:
-    try:
-        async with httpx.AsyncClient(timeout=15) as client:
-            results = await _search(client, "anime", title)
-            r = _pick(results, title, {"TV", "ONA"})
-            if not r:
-                logger.info(f"Jikan: no anime for '{title}'")
-                return {}
-            return _to_metadata(r, [s["name"] for s in r.get("studios", [])])
-    except Exception as e:
-        logger.warning(f"Jikan anime error for '{title}': {e}")
-        return {}
-
-
-async def fetch_manga(title: str, creator: str) -> dict:
-    try:
-        async with httpx.AsyncClient(timeout=15) as client:
-            results = await _search(client, "manga", title)
-            r = _pick(results, title, {"Manga"})
-            if not r:
-                logger.info(f"Jikan: no manga for '{title}'")
-                return {}
-            return _to_metadata(r, [a["name"] for a in r.get("authors", [])])
-    except Exception as e:
-        logger.warning(f"Jikan manga error for '{title}': {e}")
-        return {}
+def _reviews(m: dict) -> tuple[HumanText, ...]:
+    out = []
+    for r in m.get("reviews", {}).get("nodes", []):
+        user = (r.get("user") or {}).get("name") or "anonymous"
+        text = HumanText.make(provider="anilist", kind="audience",
+                              label=f"AniList review by {user} ({r.get('score')}/100)",
+                              url=r.get("siteUrl", ""), raw=r.get("body") or "", cap=REVIEW_CHARS)
+        if text:
+            out.append(text)
+    return tuple(out[:REVIEWS_PER_WORK])
