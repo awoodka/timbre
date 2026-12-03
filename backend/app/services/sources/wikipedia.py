@@ -13,7 +13,7 @@ import httpx
 
 from app.services.sources._common import (
     USER_AGENT, WIKIPEDIA_CHARS, MIN_TEXT_CHARS, HumanText, Throttle, Work, get_json,
-    normalize_title,
+    near_year, normalize_title,
 )
 
 API = "https://en.wikipedia.org/w/api.php"
@@ -34,6 +34,10 @@ _DROP = re.compile(
 )
 _HEADING = re.compile(r"^(={2,6})\s*(.+?)\s*\1\s*$", re.M)
 _PAREN = re.compile(r"^(.*?)\s*\(([^()]*)\)\s*$")
+# A title parenthetical naming one of these is a page about something that comes with the
+# work, not the work: 'Spider-Man: Into the Spider-Verse (soundtrack)'.
+_NOT_THE_WORK = re.compile(r"\b(?:soundtrack|album|song|franchise|character)\b", re.I)
+_YEAR = re.compile(r"\b\d{4}\b")
 _SUBTITLE = re.compile(r"\s*(?::|\s-\s|\s–\s)\s*")
 
 
@@ -58,7 +62,8 @@ async def fetch(work: Work, noun: str, wiki_words: tuple[str, ...],
         cands = [Candidate(p["title"], p.get("description", ""), p.get("fullurl", ""),
                            p.get("redirecttitle", ""))
                  for p in pages if "missing" not in p]
-        page = _pick_article(cands, titles, work, wiki_words)
+        page = (_pick_article(cands, titles, work, wiki_words)
+                or _pick_article(await _lookup(client, titles), titles, work, wiki_words))
         if page is None:
             return None, ()
         found = await _query(client, {
@@ -75,6 +80,19 @@ async def _query(client: httpx.AsyncClient, params: dict) -> dict:
     data = await get_json(client, "GET", API, provider="wikipedia", throttle=_THROTTLE,
                           params={"action": "query", "format": "json", "formatversion": 2, **params})
     return data.get("query", {})
+
+
+async def _lookup(client: httpx.AsyncClient, titles: tuple[str, ...]) -> list[Candidate]:
+    """The pages the work's own titles lead to, through a redirect where there is one
+    ('Se7en' to 'Seven (1995 film)'). For works whose search results are crowded with
+    their seasons, episodes or remakes."""
+    found = await _query(client, {
+        "titles": "|".join(dict.fromkeys(t for t in titles if t)), "redirects": 1,
+        "prop": "description|info", "inprop": "url",
+    })
+    via = {r["to"]: r["from"] for r in found.get("redirects", [])}
+    return [Candidate(p["title"], p.get("description", ""), p.get("fullurl", ""), via.get(p["title"], ""))
+            for p in found.get("pages", []) if "missing" not in p and "invalid" not in p]
 
 
 def _has_word(text: str, words: tuple[str, ...]) -> bool:
@@ -109,6 +127,9 @@ def _score(name: str, description: str, wanted: set[str], work: Work,
     """How surely a page known by `name` is this work; 0 when it does not qualify."""
     m = _PAREN.match(name)
     base, paren = (m.group(1), m.group(2)) if m else (name, "")
+    year = _YEAR.search(paren)
+    if _NOT_THE_WORK.search(paren) or (year and work.year and not near_year(work.year, year.group())):
+        return 0
     if normalize_title(base) in wanted:
         title_score = 3
     elif normalize_title(_SUBTITLE.split(base, maxsplit=1)[0]) in wanted:

@@ -88,8 +88,9 @@ def test_a_subtitled_work_never_gets_a_sibling_with_another_subtitle():
 
 
 def _wikipedia(fixture: str):
-    """Serve a captured search and extract. Like the API, the search names the redirect
-    title it matched only when asked to."""
+    """Serve a captured search, title lookup and extract. Like the API, the search names
+    the redirect title it matched only when asked to. A fixture without an extract
+    serves an empty one."""
     data = json.loads((FIXTURES / fixture).read_text())
     search = data["search"]
     unasked = {**search, "query": {"pages": [{k: v for k, v in p.items() if k != "redirecttitle"}
@@ -97,9 +98,11 @@ def _wikipedia(fixture: str):
 
     def handler(request: httpx.Request) -> dict:
         params = request.url.params
-        if "generator" not in params:
-            return data["extract"]
-        return search if params.get("gsrprop") == "redirecttitle" else unasked
+        if "generator" in params:
+            return search if params.get("gsrprop") == "redirecttitle" else unasked
+        if params.get("prop") == "extracts":
+            return data.get("extract", {"query": {"pages": [{"title": params["titles"], "extract": ""}]}})
+        return data["lookup"]
 
     return handler
 
@@ -128,6 +131,39 @@ def test_an_article_with_one_short_reception_section_gives_just_that(serve):
     article, texts = _fetch_article(Work("book", "Norwegian Wood", "Haruki Murakami", 1987))
     assert article == "Norwegian Wood (novel)"
     assert [t.label for t in texts] == ["Wikipedia: Reception"]
+
+
+def test_a_page_titled_for_another_year_is_never_used(serve):
+    serve(_wikipedia("wikipedia_how_to_train_your_dragon.json"))
+    work = Work("film", "How to Train Your Dragon", "Dean DeBlois", 2010)
+    assert _fetch_article(work)[0] == "How to Train Your Dragon (2010 film)"
+
+
+def test_a_soundtrack_page_is_never_used(serve):
+    serve(_wikipedia("wikipedia_spider_verse.json"))
+    work = Work("film", "Spider-Man: Into the Spider-Verse", "Bob Persichetti", 2018)
+    assert _fetch_article(work)[0] == "Spider-Man: Into the Spider-Verse"
+
+
+def test_a_title_written_with_a_multiplication_sign_matches_one_written_with_x(serve):
+    serve(_wikipedia("wikipedia_spy_x_family.json"))
+    work = Work("anime", "Spy x Family", "Wit Studio", 2022)
+    assert _fetch_article(work, ("SPY x FAMILY",))[0] == "Spy × Family (TV series)"
+
+
+def test_a_show_gets_its_own_page_before_a_sequel_named_after_it(serve):
+    serve(_wikipedia("wikipedia_narcos.json"))
+    assert _fetch_article(Work("show", "Narcos", "Chris Brancato", 2015))[0] == "Narcos"
+
+
+@pytest.mark.parametrize("fixture, work, article", [
+    ("wikipedia_se7en.json", Work("film", "Se7en", "David Fincher", 1995), "Seven (1995 film)"),
+    ("wikipedia_avatar.json", Work("show", "Avatar: The Last Airbender", "Michael Dante DiMartino", 2005),
+     "Avatar: The Last Airbender"),
+])
+def test_a_work_the_search_misses_is_found_under_its_own_title(serve, fixture, work, article):
+    serve(_wikipedia(fixture))
+    assert _fetch_article(work)[0] == article
 
 
 def _paragraph(topic: str, n: int = 4) -> str:

@@ -228,7 +228,7 @@ def near_year(year: int | None, date: str | None) -> bool:
 
 def normalize_title(s: str) -> str:
     """Lowercase, accents and apostrophes dropped, other punctuation to spaces."""
-    s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode()
+    s = unicodedata.normalize("NFKD", (s or "").replace("×", "x")).encode("ascii", "ignore").decode()
     s = re.sub(r"['’`]", "", s.lower()).replace("&", " and ")
     return " ".join(re.sub(r"[^a-z0-9]+", " ", s).split())
 

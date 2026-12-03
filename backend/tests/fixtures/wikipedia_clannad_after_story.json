@@ -153,5 +153,47 @@
     }
    ]
   }
+ },
+ "lookup": {
+  "batchcomplete": true,
+  "query": {
+   "redirects": [
+    {
+     "from": "Clannad: After Story",
+     "to": "Clannad (video game)"
+    }
+   ],
+   "pages": [
+    {
+     "ns": 0,
+     "title": "CLANNAD: After Story",
+     "missing": true,
+     "contentmodel": "wikitext",
+     "pagelanguage": "en",
+     "pagelanguagehtmlcode": "en",
+     "pagelanguagedir": "ltr",
+     "fullurl": "https://en.wikipedia.org/wiki/CLANNAD:_After_Story",
+     "editurl": "https://en.wikipedia.org/w/index.php?title=CLANNAD:_After_Story&action=edit",
+     "canonicalurl": "https://en.wikipedia.org/wiki/CLANNAD:_After_Story"
+    },
+    {
+     "pageid": 983972,
+     "ns": 0,
+     "title": "Clannad (video game)",
+     "description": "2004 Japanese video game",
+     "descriptionsource": "local",
+     "contentmodel": "wikitext",
+     "pagelanguage": "en",
+     "pagelanguagehtmlcode": "en",
+     "pagelanguagedir": "ltr",
+     "touched": "2026-12-02T21:00:12Z",
+     "lastrevid": 1386747268,
+     "length": 135590,
+     "fullurl": "https://en.wikipedia.org/wiki/Clannad_(video_game)",
+     "editurl": "https://en.wikipedia.org/w/index.php?title=Clannad_(video_game)&action=edit",
+     "canonicalurl": "https://en.wikipedia.org/wiki/Clannad_(video_game)"
+    }
+   ]
+  }
  }
 }
