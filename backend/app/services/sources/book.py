@@ -11,8 +11,6 @@ logger = logging.getLogger(__name__)
 
 
 async def fetch(work: Work) -> Found:
-    """Google Books metadata (no reviews). Best effort: errors give Found({}), since a
-    missing synopsis or cover doesn't make the fingerprint worse."""
     query = f"{work.title} {work.creator}".strip()
     url = "https://www.googleapis.com/books/v1/volumes"
     params = {"q": query, "maxResults": 1}

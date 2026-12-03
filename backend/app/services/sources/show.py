@@ -1,10 +1,3 @@
-"""TV-show metadata and user reviews: TMDB TV API (requires a free TMDB_API_KEY).
-
-Mirrors film.py. Disambiguates reboots and international versions (e.g. The Office
-US/UK, Battlestar Galactica 1978/2004) by the work's year and then the showrunner in
-`created_by`, which is in /tv/{id} details. Those also carry the reviews when asked.
-"""
-
 import logging
 
 import httpx
@@ -32,8 +25,6 @@ def _creator_matches(created_by: list, creator: str) -> bool:
 
 
 async def fetch(work: Work) -> Found:
-    """TMDB metadata plus up to REVIEWS_PER_WORK user reviews. Found({}) without a key
-    or a match. Raises SourceUnavailable when TMDB does not answer."""
     key = settings.tmdb_api_key
     if not key:
         logger.warning("TMDB_API_KEY not set; skipping show metadata for '%s'", work.title)

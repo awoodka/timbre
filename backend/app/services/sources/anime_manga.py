@@ -1,12 +1,3 @@
-"""Anime and manga: AniList GraphQL (no key).
-
-One query returns up to ten candidates with their metadata and top-rated user reviews,
-so the reviews always belong to the work the metadata matched. Ten, because a long
-series' later seasons and specials can push its first season down the results. Titles
-are stored as the English title when there is one, so a manga and its anime share a
-title.
-"""
-
 import re
 
 import httpx
@@ -70,17 +61,11 @@ def _creators(m: dict, kind: str) -> list[str]:
 
 
 def _strip_year(title: str) -> str:
-    """'Hunter x Hunter (2011)' is the 2011 'Hunter x Hunter'."""
     words = normalize_title(title).split()
     return " ".join(words[:-1]) if len(words) > 1 and words[-1].isdigit() and len(words[-1]) == 4 else " ".join(words)
 
 
 def _pick(media: list[dict], work: Work, kind: str) -> dict | None:
-    """The candidate that is this work. Only candidates whose title or creator (main
-    studio for anime, Story/Art staff for manga) matches qualify, and one that started
-    more than a year from the work's year needs both. Among them, exact title 3,
-    creator 2, start year 2 (off by one 1), a series format 1. Ties keep AniList's
-    search order."""
     wanted = normalize_title(work.title)
     best, best_score = None, 0
     for m in media:

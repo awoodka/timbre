@@ -1,11 +1,3 @@
-"""Film metadata and user reviews: TMDB (requires a free TMDB_API_KEY).
-
-Disambiguates remakes and sequels (Solaris 1972 vs 2002, Dune 2021 vs Dune: Part Three)
-by the work's year and then the director, since the most popular result is often the
-wrong version. Each candidate's details come with its credits and reviews in the same
-request.
-"""
-
 import logging
 
 import httpx
@@ -34,8 +26,6 @@ def _director(details: dict) -> str:
 
 
 async def fetch(work: Work) -> Found:
-    """TMDB metadata plus up to REVIEWS_PER_WORK user reviews. Found({}) without a key
-    or a match. Raises SourceUnavailable when TMDB does not answer."""
     key = settings.tmdb_api_key
     if not key:
         logger.warning("TMDB_API_KEY not set; skipping film metadata for '%s'", work.title)

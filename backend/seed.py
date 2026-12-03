@@ -1,21 +1,3 @@
-"""
-Seed script: the starter catalogue of books, films, shows, anime, manga and games.
-
-Usage:
-    python -m seed                      # insert missing works as pending
-    python -m seed --analyze            # also analyze every work that needs it: pending,
-                                        # failed, or produced by another pipeline version
-        [--limit N]                     # at most N works per medium (a pilot)
-        [--max-cost D]                  # stop before the next work once this run has
-                                        # spent D dollars of Claude credit (default 5)
-    python -m seed --sources [--limit N] [--out PATH]
-                                        # free coverage run: what each seed work's
-                                        # sources return; no database, no Claude
-
-`--analyze` is safe to stop and rerun: each work commits on its own, and a rerun picks
-up whatever is still pending, failed or stale.
-"""
-
 import argparse
 import asyncio
 import json
@@ -659,8 +641,6 @@ SEED_GAMES = [
 ]
 
 
-# (medium, title, creator, metadata_). Dedup is by (medium, title), so a film
-# adaptation isn't skipped because the namesake book exists.
 SEED_WORKS = (
     [("book", b["title"], b["author"], b["metadata_"]) for b in SEED_BOOKS]
     + [("film", f["title"], f["director"], f["metadata_"]) for f in SEED_FILMS]
@@ -705,8 +685,6 @@ def _texts_by_provider(record: AnalysisRecord) -> tuple[int, int]:
 
 @dataclass
 class Run:
-    """Every AnalysisRecord this run produced, for the spending stop and the report."""
-
     rows: list[tuple[str, str, AnalysisRecord]] = field(default_factory=list)
 
     @property
@@ -786,8 +764,6 @@ async def analyze(limit: int | None, max_cost: float) -> int:
 
 
 async def sources_coverage(limit: int | None, out: str | None) -> None:
-    """Gather every seed work's sources and print what came back, so wrong matches can
-    be spotted before any money is spent."""
     works = _per_medium([Work(medium, title, creator, meta.get("year"))
                          for medium, title, creator, meta in SEED_WORKS], limit, lambda w: w.medium)
     rows = []

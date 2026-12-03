@@ -1,9 +1,3 @@
-"""What analyze_item writes to a work for each way a Claude call can end.
-
-No network, no database and no API key: gather is replaced by a fixed dossier and the
-Anthropic client by one that returns real SDK Message objects.
-"""
-
 import asyncio
 import json
 
