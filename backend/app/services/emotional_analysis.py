@@ -323,13 +323,13 @@ def _scores_prompt(work: Work, profile: Profile) -> str:
 
 
 def _parse_profile(data: dict, n_sources: int) -> Profile:
-    fields = {k: (data.get(k) or "").strip() for k in ("arc", "texture", "trajectory")}
-    labels = (_EMPHASIS.sub("", e).strip() for e in data.get("dominant_emotions") or [])
+    fields = {k: data[k].strip() for k in ("arc", "texture", "trajectory")}
+    labels = (_EMPHASIS.sub("", e).strip() for e in data["dominant_emotions"])
     emotions = tuple(e for e in labels if e)
     if not all(fields.values()) or not emotions:
         raise _Failed("invalid_output", "profile", "empty field")
     valid_ids = {f"S{n}" for n in range(1, n_sources + 1)}
-    off_target = tuple(s for s in data.get("off_target_sources") or [] if s in valid_ids)
+    off_target = tuple(s for s in data["off_target_sources"] if s in valid_ids)
     return Profile(off_target, emotions[:6], **fields)
 
 

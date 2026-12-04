@@ -157,7 +157,7 @@ _MARKUP = [
 
 
 def clean_markup(text: str) -> str:
-    text = html.unescape(text or "")
+    text = html.unescape(text)
     for pattern, repl in _MARKUP:
         text = pattern.sub(repl, text)
     return text.strip()

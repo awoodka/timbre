@@ -72,12 +72,11 @@ def _pick(media: list[dict], work: Work, kind: str) -> dict | None:
         title = any(_strip_year(t) == wanted for t in _titles(m))
         creator = any(same_name(c, work.creator) for c in _creators(m, kind))
         year = (m.get("startDate") or {}).get("year")
-        far = bool(work.year and year and abs(year - work.year) > 1)
+        gap = abs(year - work.year) if work.year and year else None
+        far = gap is not None and gap > 1
         if not (title and creator if far else title or creator):
             continue
-        score = (3 * title + 2 * creator
-                 + (2 if work.year and year == work.year else 1 if work.year and year and abs(year - work.year) == 1 else 0)
-                 + (m.get("format") in _FORMATS[kind]))
+        score = 3 * title + 2 * creator + {0: 2, 1: 1}.get(gap, 0) + (m.get("format") in _FORMATS[kind])
         if score > best_score:
             best, best_score = m, score
     return best
