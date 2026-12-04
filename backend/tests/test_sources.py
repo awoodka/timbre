@@ -91,7 +91,9 @@ def _wikipedia(fixture: str):
     def handler(request: httpx.Request) -> dict:
         params = request.url.params
         if "generator" in params:
-            return search if params.get("gsrprop") == "redirecttitle" else unasked
+            if params.get("gsrprop") != "redirecttitle":
+                return unasked
+            return data.get("searches", {}).get(params["gsrsearch"], search)
         if params.get("prop") == "extracts":
             return data.get("extract", {"query": {"pages": [{"title": params["titles"], "extract": ""}]}})
         return data["lookup"]
@@ -146,6 +148,12 @@ def test_a_title_written_with_a_multiplication_sign_matches_one_written_with_x(s
 def test_a_show_gets_its_own_page_before_a_sequel_named_after_it(serve):
     serve(_wikipedia("wikipedia_narcos.json"))
     assert _fetch_article(Work("show", "Narcos", "Chris Brancato", 2015))[0] == "Narcos"
+
+
+def test_a_title_shared_with_another_authors_book_gets_the_one_by_the_works_creator(serve):
+    serve(_wikipedia("wikipedia_the_stranger.json"))
+    article, _ = _fetch_article(Work("book", "The Stranger", "Albert Camus", 1942))
+    assert article == "The Stranger (Camus novel)"
 
 
 @pytest.mark.parametrize("fixture, work, article", [

@@ -44,15 +44,12 @@ class Candidate:
 async def fetch(work: Work, noun: str, wiki_words: tuple[str, ...],
                 titles: tuple[str, ...]) -> tuple[str | None, tuple[HumanText, ...]]:
     async with httpx.AsyncClient(timeout=20, headers={"User-Agent": USER_AGENT}) as client:
-        found = await _query(client, {
-            "generator": "search", "gsrsearch": f"{work.title} {noun}", "gsrlimit": 8,
-            "gsrprop": "redirecttitle", "prop": "description|info", "inprop": "url",
-        })
-        pages = sorted(found.get("pages", []), key=lambda p: p.get("index", 0))
-        cands = [Candidate(p["title"], p.get("description", ""), p.get("fullurl", ""),
-                           p.get("redirecttitle", ""))
-                 for p in pages if "missing" not in p]
-        page = (_pick_article(cands, titles, work, wiki_words)
+        queries = [f"{work.title} {noun}"] + ([f"{work.title} {work.creator} {noun}"] if work.creator else [])
+        cands: dict[str, Candidate] = {}
+        for query in queries:
+            for c in await _search(client, query):
+                cands.setdefault(c.title, c)
+        page = (_pick_article(list(cands.values()), titles, work, wiki_words)
                 or _pick_article(await _lookup(client, titles), titles, work, wiki_words))
         if page is None:
             return None, ()
@@ -80,6 +77,16 @@ async def _query(client: httpx.AsyncClient, params: dict) -> dict:
     data = await get_json(client, "GET", API, provider="wikipedia", throttle=_THROTTLE,
                           params={"action": "query", "format": "json", "formatversion": 2, **params})
     return data.get("query", {})
+
+
+async def _search(client: httpx.AsyncClient, query: str) -> list[Candidate]:
+    found = await _query(client, {
+        "generator": "search", "gsrsearch": query, "gsrlimit": 8,
+        "gsrprop": "redirecttitle", "prop": "description|info", "inprop": "url",
+    })
+    pages = sorted(found.get("pages", []), key=lambda p: p.get("index", 0))
+    return [Candidate(p["title"], p.get("description", ""), p.get("fullurl", ""), p.get("redirecttitle", ""))
+            for p in pages if "missing" not in p]
 
 
 async def _lookup(client: httpx.AsyncClient, titles: tuple[str, ...]) -> list[Candidate]:
