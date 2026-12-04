@@ -158,6 +158,19 @@ def test_a_work_the_search_misses_is_found_under_its_own_title(serve, fixture, w
     assert _fetch_article(work)[0] == article
 
 
+def test_a_works_cover_is_the_lead_image_of_its_article(serve):
+    data = json.loads((FIXTURES / "wikipedia_dune_image.json").read_text())
+    serve(lambda request: data)
+    url = asyncio.run(wikipedia.lead_image("Dune (novel)"))
+    assert url.startswith("https://thumb.wikimedia.org/")
+    assert "/330px-Dune_by_Frank_Herbert_first_edition_cover.jpg" in url
+
+
+def test_an_article_without_a_lead_image_gives_no_cover(serve):
+    serve(lambda request: {"query": {"pages": [{"pageid": 1, "ns": 0, "title": "Haibane Renmei"}]}})
+    assert asyncio.run(wikipedia.lead_image("Haibane Renmei")) == ""
+
+
 def _paragraph(topic: str, n: int = 4) -> str:
     return " ".join(f"Critics wrote about the {topic} of the work at some length, sentence {i}." for i in range(n))
 

@@ -43,7 +43,7 @@ The first catalogue's profiles were also cut short. I let a token cap trim the l
 
 ## Built with
 
-The frontend is Next.js 14 (App Router, plain JSX) with Plotly for the 3D map and Recharts for the charts. The backend is FastAPI with async SQLAlchemy, and the database is Postgres 16 with pgvector. Claude Haiku 5.5, through the Anthropic Python SDK, writes the profiles and the scores. Gemini 2.5 Flash, through the google-genai SDK, does the free-text search and the explanations. Metadata and covers come from Google Books and Open Library for books, TMDB for films and shows, RAWG for games, and AniList for anime and manga. The text each profile reads comes from Wikipedia, TMDB user reviews and AniList user reviews.
+The frontend is Next.js 14 (App Router, plain JSX) with Plotly for the 3D map and Recharts for the charts. The backend is FastAPI with async SQLAlchemy, and the database is Postgres 16 with pgvector. Claude Haiku 5.5, through the Anthropic Python SDK, writes the profiles and the scores. Gemini 2.5 Flash, through the google-genai SDK, does the free-text search and the explanations. Metadata and covers come from TMDB for films and shows, RAWG for games, and AniList for anime and manga. Books get metadata from Google Books, and their cover is the lead image of their Wikipedia article, usually the first edition's cover. The text each profile reads comes from Wikipedia, TMDB user reviews and AniList user reviews.
 
 ## Running it
 
