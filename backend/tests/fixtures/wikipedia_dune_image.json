@@ -1,0 +1,17 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "pages": [
+   {
+    "pageid": 71416,
+    "ns": 0,
+    "title": "Dune (novel)",
+    "thumbnail": {
+     "source": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Dune_by_Frank_Herbert_first_edition_cover.jpg/330px-Dune_by_Frank_Herbert_first_edition_cover.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+     "width": 330,
+     "height": 490
+    }
+   }
+  ]
+ }
+}

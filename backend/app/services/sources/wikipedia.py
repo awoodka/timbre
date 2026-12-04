@@ -66,6 +66,16 @@ async def fetch(work: Work, noun: str, wiki_words: tuple[str, ...],
     return page.title, _keep_sections(extract, page.url)
 
 
+async def lead_image(article: str) -> str:
+    async with httpx.AsyncClient(timeout=20, headers={"User-Agent": USER_AGENT}) as client:
+        found = await _query(client, {
+            "titles": article, "redirects": 1, "prop": "pageimages", "piprop": "thumbnail",
+            # Most covers are non-free files. 330 is a width Wikimedia serves; it refuses 300.
+            "pithumbsize": 330, "pilicense": "any",
+        })
+    return next(iter(found.get("pages", [])), {}).get("thumbnail", {}).get("source", "")
+
+
 async def _query(client: httpx.AsyncClient, params: dict) -> dict:
     data = await get_json(client, "GET", API, provider="wikipedia", throttle=_THROTTLE,
                           params={"action": "query", "format": "json", "formatversion": 2, **params})
